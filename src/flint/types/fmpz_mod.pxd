@@ -7,7 +7,7 @@ from flint.flintlib.functions.fmpz_mod cimport (
 
 cdef class fmpz_mod_ctx:
     cdef fmpz_mod_ctx_t val
-    cdef bint _is_prime
+    cdef int _is_prime  # -1 until the modulus has been tested
     cdef bint _init_L
     cdef fmpz_mod_discrete_log_pohlig_hellman_t L
 

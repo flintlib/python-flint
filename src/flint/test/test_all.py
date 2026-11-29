@@ -1913,6 +1913,31 @@ def test_pickling():
         assert obj == obj2
 
 
+def test_fmpz_mod_ctx_lazy_is_prime():
+    from flint import fmpz_mod_ctx, fmpz_mod
+    import time
+
+    # Creating a context should not test the modulus for primality: the
+    # result is only needed by operations such as division (gh-333).
+    p = 2**4423 - 1  # Mersenne prime: the probable prime test takes a while
+    t0 = time.perf_counter()
+    F = fmpz_mod_ctx(p)
+    t1 = time.perf_counter()
+    assert F.is_prime() is True
+    t2 = time.perf_counter()
+    assert (t1 - t0) * 10 < t2 - t1
+
+    # The cached result is used for the checks that need it.
+    assert F.is_prime() is True
+    assert F(3) / F(2) == F(3) * F(2).inverse()
+
+    F_cmp = fmpz_mod_ctx(2**4423 + 1)
+    assert F_cmp.is_prime() is False
+    assert fmpz_mod_ctx(1).is_prime() is False
+    assert fmpz_mod_ctx(2).is_prime() is True
+    assert fmpz_mod_ctx(4).is_prime() is False
+
+
 def test_fmpz_mod():
     from flint import fmpz_mod_ctx, fmpz, fmpz_mod
 
