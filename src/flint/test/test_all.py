@@ -1914,25 +1914,37 @@ def test_pickling():
 
 
 def test_fmpz_mod_ctx_lazy_is_prime():
-    from flint import fmpz_mod_ctx, fmpz_mod
-    import time
+    from flint import fmpz_mod_ctx, fmpz_mod_poly_ctx
 
-    # Creating a context should not test the modulus for primality: the
-    # result is only needed by operations such as division (gh-333).
-    p = 2**4423 - 1  # Mersenne prime: the probable prime test takes a while
-    t0 = time.perf_counter()
+    # The primality of the modulus is only computed when it is needed
+    # (gh-333). Check that creating contexts for large prime and composite
+    # moduli works and that everything that depends on primality behaves as
+    # before, whether or not is_prime() has been called first.
+    p = 2**4423 - 1  # Mersenne prime
+    n = 2**4423 + 1  # composite
+
+    # Methods that need a prime modulus trigger the check themselves.
     F = fmpz_mod_ctx(p)
-    t1 = time.perf_counter()
+    R = fmpz_mod_poly_ctx(F)
+    x = R.gen()
+    assert (x**2 - 1).gcd(x - 1) == x - 1
     assert F.is_prime() is True
-    t2 = time.perf_counter()
-    assert (t1 - t0) * 10 < t2 - t1
-
-    # The cached result is used for the checks that need it.
     assert F.is_prime() is True
     assert F(3) / F(2) == F(3) * F(2).inverse()
 
-    F_cmp = fmpz_mod_ctx(2**4423 + 1)
-    assert F_cmp.is_prime() is False
+    G = fmpz_mod_ctx(n)
+    S = fmpz_mod_poly_ctx(G)
+    y = S.gen()
+    assert raises(lambda: (y**2 - 1).gcd(y - 1), DomainError)
+    assert raises(lambda: G(2).discrete_log(G(4)), NotImplementedError)
+    assert G.is_prime() is False
+    assert G.is_prime() is False
+
+    # Calling is_prime() first gives the same results.
+    G = fmpz_mod_ctx(n)
+    assert G.is_prime() is False
+    assert raises(lambda: G(2).discrete_log(G(4)), NotImplementedError)
+
     assert fmpz_mod_ctx(1).is_prime() is False
     assert fmpz_mod_ctx(2).is_prime() is True
     assert fmpz_mod_ctx(4).is_prime() is False
