@@ -184,7 +184,7 @@ jobs:
 
       - name: Build wheels
         # Temporarily pin the latest commit of cibuildwheel for PyPy 8.0.0 support
-        uses: pypa/cibuildwheel@9d8f70c892d62a44ff0d6f6ae97586a65caa4aa0 # zizmor: ignore[stale-action-refs]
+        uses: pypa/cibuildwheel@adb5b9d62476e31e24e3c5f74866c95c22f38b1b # zizmor: ignore[stale-action-refs]
         env:
           CIBW_PLATFORM: ${{ matrix.cibw_platform }}
           CIBW_BUILD: ${{ matrix.cibw_build }}
