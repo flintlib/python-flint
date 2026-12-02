@@ -632,9 +632,11 @@ def test_acb_hypgeom_remaining_branches() -> None:
     b = acb("1/2")
     c = a + acb("3/2")
 
-    assert x.hypgeom_2f1(a, b, c, ab=True).is_finite() is False
-    assert x.hypgeom_2f1(a, b, c, ac=True).is_finite() is False
-    assert x.hypgeom_2f1(a, b, c, bc=True).is_finite() is False
+    # Each flag supplies an exact integer relation between inexact parameters.
+    assert is_close_acb(acb(5).hypgeom_2f1(a, a + 1, b, ab=True), acb(-0.08334387267747193, 0.13598991305993555))
+    expected = acb(2.008964942270976, -0.7922495794887349)
+    assert is_close_acb(x.hypgeom_2f1(a, b, a + 1, ac=True), expected)
+    assert is_close_acb(x.hypgeom_2f1(b, a, a + 1, bc=True), expected)
     assert is_close_acb(x.hypgeom_2f1(a, b, c, abc=True), acb(1.8017826594800542, -0.3114019850045849))
 
     w = acb(0.2)
