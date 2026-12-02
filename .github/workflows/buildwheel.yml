@@ -123,7 +123,7 @@ jobs:
             cibw_build: "cp310-*"
             cibw_config_settings: "setup-args=-Dpython.allow_limited_api=true"
 
-          - name: Build Pyodide wheels
+          - name: Build Pyodide wheels (cp314)
             os: ubuntu-22.04
             kind: pyodide
             artifact_name: wheels-pyodide
