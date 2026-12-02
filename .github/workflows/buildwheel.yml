@@ -201,6 +201,9 @@ jobs:
           CIBW_BUILD: ${{ matrix.cibw_build }}
           CIBW_CONFIG_SETTINGS: ${{ matrix.cibw_config_settings }}
           CIBW_PYODIDE_VERSION: ${{ matrix.pyodide_version || env.PYODIDE_VERSION }}
+          # pyodide-build reads these two from the environment as well
+          PYODIDE_VERSION: ${{ matrix.pyodide_version || env.PYODIDE_VERSION }}
+          PYODIDE_EMSCRIPTEN_VERSION: ${{ matrix.pyodide_emscripten_version || env.PYODIDE_EMSCRIPTEN_VERSION }}
           # override setting in pyproject.toml to use msys2 instead of msys64 bash
           CIBW_BEFORE_ALL_WINDOWS: ${{ matrix.os == 'windows-11-arm' && 'msys2 -c bin/cibw_before_all_windows_arm64.sh' || 'msys2 -c bin/cibw_before_all_windows_amd64.sh' }}
 
@@ -292,6 +295,7 @@ jobs:
           - python: cp315
             artifact_name: wheels-pyodide-cp315
             pyodide_version: '315.0.0a3'
+            pyodide_emscripten_version: '6.0.5'
             pyodide_python_version: '3.15'
 
     steps:
@@ -319,6 +323,9 @@ jobs:
           pip install wheelhouse/*.whl
           pip install pytest hypothesis
           python -m pytest -svra -p no:cacheprovider --pyargs flint
+        env:
+          PYODIDE_VERSION: ${{ matrix.pyodide_version || env.PYODIDE_VERSION }}
+          PYODIDE_EMSCRIPTEN_VERSION: ${{ matrix.pyodide_emscripten_version || env.PYODIDE_EMSCRIPTEN_VERSION }}
 
   # On new enough Ubuntu we can build against the system deb.
   test_pip_flint_deb:
