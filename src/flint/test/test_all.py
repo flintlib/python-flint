@@ -1913,6 +1913,43 @@ def test_pickling():
         assert obj == obj2
 
 
+def test_fmpz_mod_ctx_lazy_is_prime():
+    from flint import fmpz_mod_ctx, fmpz_mod_poly_ctx
+
+    # The primality of the modulus is only computed when it is needed
+    # (gh-333). Check that creating contexts for large prime and composite
+    # moduli works and that everything that depends on primality behaves as
+    # before, whether or not is_prime() has been called first.
+    p = 2**4423 - 1  # Mersenne prime
+    n = 2**4423 + 1  # composite
+
+    # Methods that need a prime modulus trigger the check themselves.
+    F = fmpz_mod_ctx(p)
+    R = fmpz_mod_poly_ctx(F)
+    x = R.gen()
+    assert (x**2 - 1).gcd(x - 1) == x - 1
+    assert F.is_prime() is True
+    assert F.is_prime() is True
+    assert F(3) / F(2) == F(3) * F(2).inverse()
+
+    G = fmpz_mod_ctx(n)
+    S = fmpz_mod_poly_ctx(G)
+    y = S.gen()
+    assert raises(lambda: (y**2 - 1).gcd(y - 1), DomainError)
+    assert raises(lambda: G(2).discrete_log(G(4)), NotImplementedError)
+    assert G.is_prime() is False
+    assert G.is_prime() is False
+
+    # Calling is_prime() first gives the same results.
+    G = fmpz_mod_ctx(n)
+    assert G.is_prime() is False
+    assert raises(lambda: G(2).discrete_log(G(4)), NotImplementedError)
+
+    assert fmpz_mod_ctx(1).is_prime() is False
+    assert fmpz_mod_ctx(2).is_prime() is True
+    assert fmpz_mod_ctx(4).is_prime() is False
+
+
 def test_fmpz_mod():
     from flint import fmpz_mod_ctx, fmpz, fmpz_mod
 

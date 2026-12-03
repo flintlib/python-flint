@@ -68,9 +68,9 @@ cdef class fmpz_mod_ctx:
         # Set the modulus
         fmpz_mod_ctx_set_modulus(self.val, (<fmpz>mod).val)
 
-        # Check whether the modulus is prime
-        # TODO: should we use a stronger test?
-        self._is_prime = fmpz_is_probabprime(self.val.n)
+        # Testing the modulus for primality can be expensive, so it is only
+        # done the first time is_prime() is called.
+        self._is_prime = -1
 
     def modulus(self):
         """
@@ -95,6 +95,9 @@ cdef class fmpz_mod_ctx:
             >>> fmpz_mod_ctx(2**127 - 1).is_prime()
             True
         """
+        if self._is_prime == -1:
+            # TODO: should we use a stronger test?
+            self._is_prime = fmpz_is_probabprime(self.val.n)
         return self._is_prime == 1
 
     def zero(self):
