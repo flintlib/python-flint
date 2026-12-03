@@ -176,7 +176,7 @@ repair-wheel-command = [
 ]
 
 [tool.cibuildwheel.pyodide]
-# pyodide version is set in .github/workflows/buildwheel.yml as PYODIDE_VERSION
+# pyodide version is set in .github/workflows/buildwheel.yml as pyodide_version
 before-all = "bin/cibw_before_all_pyodide.sh"
 before-build = "bin/cibw_before_build_pyodide.sh"
 
