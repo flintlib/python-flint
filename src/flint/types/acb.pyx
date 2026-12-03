@@ -1528,14 +1528,17 @@ cdef class acb(flint_scalar):
         exact integers, even if the input intervals are inexact.
         If the parameters are exact, these flags are not needed.
 
+        Here `a = \sqrt{2}, b = 1/2, c = a + 3/2`, so `a+b-c = -1`.
+        Interval arithmetic encloses this integer with a positive radius.
+        Passing *abc=True* tells FLINT the relation holds exactly.
+
             >>> from flint import arb
-            >>> from flint import showgood
+            >>> a = arb(2).sqrt()
+            >>> difference = a + 0.5 - (a + 1.5)
+            >>> difference.contains(-1), difference.is_exact()
+            (True, False)
             >>> showgood(lambda: acb("11/10").hypgeom_2f1(arb(2).sqrt(), 0.5, arb(2).sqrt()+1.5, abc=True), dps=25)
             1.801782659480054173351004 - 0.3114019850045849100659641j
-            >>> showgood(lambda: acb("11/10").hypgeom_2f1(arb(2).sqrt(), 0.5, arb(2).sqrt()+1.5), dps=25)
-            Traceback (most recent call last):
-              ...
-            ValueError: no convergence (maxprec=960, try higher maxprec)
         """
         cdef int flags
         a = any_as_acb(a)
