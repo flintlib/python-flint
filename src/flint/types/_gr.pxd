@@ -15,6 +15,7 @@ from flint.flintlib.types.fmpq cimport (
 from flint.flintlib.types.mpoly cimport (
     ordering_t,
 )
+from flint.flintlib.functions.flint cimport flint_free
 from flint.flintlib.functions.ulong_extras cimport (
     n_is_prime,
 )
@@ -291,15 +292,14 @@ cdef class gr_ctx(flint_ctx):
 
     @cython.final
     cdef inline str to_str(self, val: gr):
-        cdef str py_str
         cdef char *s
         err = gr_get_str(&s, val.pval, self.ctx_t)
-        if err != GR_SUCCESS:
-            raise self._error(err, "Failed to convert to string")
-        py_str = (<bytes>s).decode("utf-8")
-        # XXX: Is this a memory leak?
-        # flint_free(s)
-        return py_str
+        try:
+            if err != GR_SUCCESS:
+                raise self._error(err, "Failed to convert to string")
+            return (<bytes>s).decode("utf-8")
+        finally:
+            flint_free(s)
 
     @cython.final
     cdef inline _error(self, int err, str msg):
