@@ -171,9 +171,16 @@ Contributors (0.10.0):
 - Oscar Benjamin (OB)
 - Ilia Gradina (IG)
 - Uri K.H. (UKH)
+- Kainã (K)
 
 Changes (0.10.0):
 
+- [gh-457](https://github.com/flintlib/python-flint/pull/457),
+  `fmpz_mod_ctx` no longer tests the modulus for primality when the
+  context is created. The test now runs the first time `is_prime()` is
+  called, directly or by an operation that needs a prime modulus, and
+  the result is cached, so creating a context with a large modulus is
+  much faster. (K)
 - [gh-435](https://github.com/flintlib/python-flint/issues/435),
   Fix a memory leak in `str()` (and so in `repr()`, which uses it unless
   `flint.ctx.pretty` is `False`) of `fmpz_mpoly`, `fmpq_mpoly`,
