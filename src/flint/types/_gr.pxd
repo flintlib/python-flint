@@ -298,9 +298,9 @@ cdef class gr_ctx(flint_ctx):
         cdef str py_str
         cdef char *s
         err = gr_get_str(&s, val.pval, self.ctx_t)
-        if err != GR_SUCCESS:
-            raise self._error(err, "Failed to convert to string")
         try:
+            if err != GR_SUCCESS:
+                raise self._error(err, "Failed to convert to string")
             py_str = (<bytes>s).decode("utf-8")
         finally:
             flint_free(s)
