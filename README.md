@@ -171,6 +171,7 @@ Contributors (0.10.0):
 - Oscar Benjamin (OB)
 - Ilia Gradina (IG)
 - Uri K.H. (UKH)
+- Evgeny Zaprudnov (EZ)
 - Kainã (K)
 
 Changes (0.10.0):
@@ -181,6 +182,10 @@ Changes (0.10.0):
   called, directly or by an operation that needs a prime modulus, and
   the result is cached, so creating a context with a large modulus is
   much faster. (K)
+- [gh-463](https://github.com/flintlib/python-flint/pull/463),
+  Fix a memory leak in `gr_ctx.to_str()` by freeing the string returned
+  by `gr_get_str()` with `flint_free()`. (EZ)
+
 - [gh-435](https://github.com/flintlib/python-flint/issues/435),
   Fix a memory leak in `str()` (and so in `repr()`, which uses it unless
   `flint.ctx.pretty` is `False`) of `fmpz_mpoly`, `fmpq_mpoly`,
