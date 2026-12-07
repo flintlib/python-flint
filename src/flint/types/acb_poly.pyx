@@ -514,3 +514,19 @@ cdef class acb_poly(flint_poly):
         arf_set_mag(arb_midref((<arb>r).val), m)
         mag_clear(m)
         return r
+
+    def log_series(self, long n):
+        """
+        Return the power series of log(self) truncated to length n.
+
+        >>> from flint import acb_poly
+        >>> x = acb_poly([0, 1])
+        >>> (1 + x).log_series(6)
+        ([0.200000000000000 +/- 4.45e-17])*x^5 + (-0.250000000000000)*x^4 + ([0.333333333333333 +/- 3.71e-16])*x^3 + (-0.500000000000000)*x^2 + 1.00000000000000*x
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_log_series(u.val, self.val, n, getprec())
+        return u
