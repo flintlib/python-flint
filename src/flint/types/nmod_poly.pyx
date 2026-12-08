@@ -417,12 +417,12 @@ cdef class nmod_poly(flint_poly):
         if h is NotImplemented:
             raise TypeError(f"cannot convert modulus = {modulus} to nmod_poly")
 
-        if modulus.is_zero():
+        if h.is_zero():
             raise ZeroDivisionError("cannot reduce modulo zero")
 
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
-        nmod_poly_compose_mod(res.val, self.val, (<nmod_poly>other).val, (<nmod_poly>modulus).val)
+        nmod_poly_compose_mod(res.val, self.val, (<nmod_poly>g).val, (<nmod_poly>h).val)
         return res
 
     def __call__(self, other):
