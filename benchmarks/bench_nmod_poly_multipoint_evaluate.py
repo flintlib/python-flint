@@ -1,7 +1,7 @@
-"""Diagnostic benchmark for batched nmod polynomial evaluation.
+"""Diagnostic benchmark for multipoint nmod polynomial evaluation.
 
 Run from the repository root in an environment with python-flint built:
-    python benchmarks/bench_nmod_poly_evaluate_many.py
+    python benchmarks/bench_nmod_poly_multipoint_evaluate.py
 
 This uses only the Python standard library. For more rigorous measurements,
 run on an otherwise idle machine and repeat the benchmark.
@@ -25,7 +25,7 @@ def main():
     print(f"CPU: {platform.processor() or platform.machine()}")
     print(f"FLINT threads: {flint.ctx.threads}")
     print()
-    print("points  scalar_us  batch_us  speedup")
+    print("points  scalar_us  multipoint_us  speedup")
 
     for count in (1, 4, 16, 64, 256, 1024):
         points = list(range(count))
@@ -36,8 +36,8 @@ def main():
             number=number,
             repeat=7,
         )
-        batch_times = timeit.repeat(
-            lambda: poly.evaluate_many(points),
+        multipoint_times = timeit.repeat(
+            lambda: poly.multipoint_evaluate(points),
             number=number,
             repeat=7,
         )

@@ -429,7 +429,7 @@ cdef class nmod_poly(flint_poly):
         nmod_poly_compose_mod(res.val, self.val, (<nmod_poly>other).val, (<nmod_poly>modulus).val)
         return res
 
-    def evaluate_many(self, points):
+    def multipoint_evaluate(self, points):
         """
         Evaluate this polynomial at several points.
 
@@ -438,7 +438,7 @@ cdef class nmod_poly(flint_poly):
         nmod values in the same order as the input points.
 
             >>> p = nmod_poly([1, 2, 3], 17)
-            >>> [int(y) for y in p.evaluate_many([0, 1, 2])]
+            >>> [int(y) for y in p.multipoint_evaluate([0, 1, 2])]
             [1, 6, 0]
         """
         cdef list point_list

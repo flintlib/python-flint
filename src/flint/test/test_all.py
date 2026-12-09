@@ -1519,14 +1519,14 @@ def test_nmod_poly():
     p = P([3,4,5],17)
     assert p(14) == N(2,17)
     points = [-2, 0, 1, 2, 14, 17, 123456789, N(5,17), flint.fmpz(-100)]
-    values = p.evaluate_many(points)
+    values = p.multipoint_evaluate(points)
     assert values == [p(x) for x in points]
     assert all(type(x) is N for x in values)
-    assert p.evaluate_many(iter(points)) == values
-    assert P([],17).evaluate_many(points) == [N(0,17) for _ in points]
-    assert P([1],17).evaluate_many([]) == []
-    assert raises(lambda: p.evaluate_many([0, []]), TypeError)
-    assert raises(lambda: p.evaluate_many([0, N(1,19)]), ValueError)
+    assert p.multipoint_evaluate(iter(points)) == values
+    assert P([],17).multipoint_evaluate(points) == [N(0,17) for _ in points]
+    assert P([1],17).multipoint_evaluate([]) == []
+    assert raises(lambda: p.multipoint_evaluate([0, []]), TypeError)
+    assert raises(lambda: p.multipoint_evaluate([0, N(1,19)]), ValueError)
     assert p(P([1,2,3],17)) == P([12,11,11,9,11],17)
     assert raises(lambda: p({}), TypeError) # type: ignore
     p2 = P([3,4,5],17)
@@ -1615,6 +1615,35 @@ def test_nmod_mat():
     assert raises(lambda: M(None), TypeError)
     assert raises(lambda: M(None,17), TypeError)
     assert M(2,3,17) == M(2,3,[0,0,0,0,0,0],17)
+
+    # Native matrix/vector products truncate long vectors and zero-pad short ones.
+    assert a.mul_vec([1,2,3]) == [G(14,17), G(15,17)]
+    assert a.mul_vec([1,2]) == [G(5,17), G(14,17)]
+    assert a.mul_vec([1,2,3,99]) == [G(14,17), G(15,17)]
+    assert a.mul_vec([]) == [G(0,17), G(0,17)]
+    assert a.vec_mul([1,2]) == [G(9,17), G(12,17), G(15,17)]
+    assert a.vec_mul([1]) == [G(1,17), G(2,17), G(3,17)]
+    assert a.vec_mul([1,2,99]) == [G(9,17), G(12,17), G(15,17)]
+    assert a.vec_mul([]) == [G(0,17), G(0,17), G(0,17)]
+    assert all(type(x) is G for x in a.mul_vec([1,2,3]))
+    assert all(type(x) is G for x in a.vec_mul([1,2]))
+    assert raises(lambda: a.mul_vec([G(1,19)]), ValueError)
+    assert raises(lambda: a.vec_mul([G(1,19)]), ValueError)
+    assert raises(lambda: a.mul_vec([[]]), TypeError)
+    assert raises(lambda: a.vec_mul([[]]), TypeError)
+
+    square = M(2,2,[1,2,3,4],17)
+    rhs = [G(6,17), G(2,17)]
+    solution = square.solve_vec(rhs)
+    assert solution == [G(7,17), G(8,17)]
+    assert square.mul_vec(solution) == rhs
+    assert solution == square.solve(M(2,1,rhs,17)).entries()
+    assert raises(lambda: square.solve_vec([1]), ValueError)
+    assert raises(lambda: a.solve_vec([1,2]), ValueError)
+    assert raises(
+        lambda: M(2,2,[1,2,2,4],17).solve_vec([1,2]), ZeroDivisionError
+    )
+    assert M(0,0,17).solve_vec([]) == []
     assert raises(lambda: M(2,3,[0,0,0,0,0],17), ValueError)
     assert raises(lambda: M(2,3,[0,1],[1,2],17), TypeError)
     assert M([[1,2,3],[4,5,6]], 5) == M(2,3,[1,2,3,4,5,6], 5)
