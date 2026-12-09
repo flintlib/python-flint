@@ -1511,6 +1511,8 @@ def test_nmod_poly():
     assert raises(lambda: s.compose_mod(s, "A"), TypeError) # type: ignore
     assert raises(lambda: s.compose_mod("A", P([3,6,9],17)), TypeError) # type: ignore
     assert raises(lambda: s.compose_mod(s, P([0], 17)), ZeroDivisionError)
+    assert P([1,2,3],17).compose_mod(Z([1,1]), Z([1,0,1])) == P([3,8],17)
+    assert raises(lambda: P([1,2,3],17).compose_mod(P([1],17),0), ZeroDivisionError)
     assert raises(lambda: pow(s, -1, P([3,6,9],17)), ValueError)
     assert raises(lambda: pow(s, 1, "A"), TypeError) # type: ignore
     assert raises(lambda: pow(s, "A", P([3,6,9],17)), TypeError) # type: ignore
