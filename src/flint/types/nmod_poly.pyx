@@ -449,7 +449,7 @@ cdef class nmod_poly(flint_poly):
         cdef nn_ptr ys
         cdef list result
 
-        point_list = list(points)
+        point_list = points if type(points) is list else list(points)
         point_count = len(point_list)
         if point_count == 0:
             return []
@@ -475,8 +475,9 @@ cdef class nmod_poly(flint_poly):
 
             nmod_poly_evaluate_nmod_vec_fast(ys, self.val, xs, n)
 
-            result = [nmod(0, self.val.mod.n) for _ in range(n)]
+            result = [nmod.__new__(nmod) for _ in range(n)]
             for i in range(n):
+                (<nmod>result[i]).mod = self.val.mod
                 (<nmod>result[i]).val = ys[i]
             return result
         finally:
@@ -491,7 +492,7 @@ cdef class nmod_poly(flint_poly):
         for every polynomial. All polynomials must have the same modulus.
         The returned value is a list of result lists, in input order.
         """
-        cdef list poly_list = list(polynomials)
+        cdef list poly_list
         cdef list point_list
         cdef Py_ssize_t poly_count, point_count
         cdef slong n, i, j
@@ -503,6 +504,7 @@ cdef class nmod_poly(flint_poly):
         cdef nmod_poly poly
         cdef list results, values
 
+        poly_list = polynomials if type(polynomials) is list else list(polynomials)
         poly_count = len(poly_list)
         if poly_count == 0:
             return []
@@ -516,7 +518,7 @@ cdef class nmod_poly(flint_poly):
             if (<nmod_poly>poly_list[i]).val.mod.n != modulus:
                 raise ValueError("all polynomials must have the same modulus")
 
-        point_list = list(points)
+        point_list = points if type(points) is list else list(points)
         point_count = len(point_list)
         if point_count == 0:
             return [[] for _ in range(poly_count)]
@@ -551,8 +553,9 @@ cdef class nmod_poly(flint_poly):
                 _nmod_poly_evaluate_nmod_vec_fast_precomp(
                     ys, poly.val.coeffs, poly.val.length, tree, n, mod
                 )
-                values = [nmod(0, modulus) for _ in range(n)]
+                values = [nmod.__new__(nmod) for _ in range(n)]
                 for j in range(n):
+                    (<nmod>values[j]).mod = mod
                     (<nmod>values[j]).val = ys[j]
                 results.append(values)
 

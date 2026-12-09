@@ -1649,10 +1649,13 @@ def test_nmod_mat():
 
     # Native matrix/vector products truncate long vectors and zero-pad short ones.
     assert a.mul_vec([1,2,3]) == [G(14,17), G(15,17)]
+    # Entries beyond the matrix dimension are ignored without coercion.
+    assert a.mul_vec([1,2,3,G(1,19)]) == [G(14,17), G(15,17)]
     assert a.mul_vec([1,2]) == [G(5,17), G(14,17)]
     assert a.mul_vec([1,2,3,99]) == [G(14,17), G(15,17)]
     assert a.mul_vec([]) == [G(0,17), G(0,17)]
     assert a.vec_mul([1,2]) == [G(9,17), G(12,17), G(15,17)]
+    assert a.vec_mul([1,2,G(1,19)]) == [G(9,17), G(12,17), G(15,17)]
     assert a.vec_mul([1]) == [G(1,17), G(2,17), G(3,17)]
     assert a.vec_mul([1,2,99]) == [G(9,17), G(12,17), G(15,17)]
     assert a.vec_mul([]) == [G(0,17), G(0,17), G(0,17)]

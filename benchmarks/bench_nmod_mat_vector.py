@@ -31,7 +31,7 @@ def main():
     print()
     print("size  mul_vec speedup  vec_mul speedup  solve_vec speedup")
 
-    for n in (16, 64, 128):
+    for n in (8, 32, 128, 512):
         entries = [
             1 if i == j else ((17 * i + 11 * j + 1) % modulus if j < i else 0)
             for i in range(n)

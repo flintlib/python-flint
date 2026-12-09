@@ -1,8 +1,4 @@
-"""Diagnostic benchmark for multipoint nmod polynomial evaluation.
-
-Run from the repository root in an environment with python-flint built:
-    python benchmarks/bench_nmod_poly_multipoint_evaluate.py
-"""
+"""Benchmark scalar and multipoint evaluation across degrees and point counts."""
 
 import platform
 import statistics
@@ -12,9 +8,12 @@ import timeit
 import flint
 
 
-def median_us(function, number):
-    samples = timeit.repeat(function, number=number, repeat=5)
-    return statistics.median(samples) * 1e6 / number
+def measure_us(function, number):
+    function()  # warm-up
+    samples = [x * 1e6 / number for x in timeit.repeat(function, number=number, repeat=7)]
+    median = statistics.median(samples)
+    mad = statistics.median(abs(x - median) for x in samples)
+    return median, mad
 
 
 def main():
@@ -25,26 +24,19 @@ def main():
     print(f"CPU: {platform.processor() or platform.machine()}")
     print(f"FLINT threads: {flint.ctx.threads}")
     print()
-    print("degree  points  scalar_us  multipoint_us  speedup")
+    print("degree points scalar_us scalar_MAD_us multipoint_us multipoint_MAD_us speedup")
 
-    for degree in (64, 256, 1024):
+    for degree in (16, 128, 1024):
         poly = flint.nmod_poly(
             [(17 * i * i + 3 * i + 1) % modulus for i in range(degree)],
             modulus,
         )
-        for count in (16, 64, 256, 1024):
+        for count in (10, 100, 1000, 10000, 100000):
             points = list(range(count))
             number = max(1, 2048 // count)
-            scalar_us = median_us(
-                lambda: [poly(x) for x in points], number
-            )
-            multipoint_us = median_us(
-                lambda: poly.multipoint_evaluate(points), number
-            )
-            print(
-                f"{degree:6d}  {count:6d}  {scalar_us:9.2f}  "
-                f"{multipoint_us:13.2f}  {scalar_us / multipoint_us:7.2f}x"
-            )
+            scalar_us, scalar_mad = measure_us(lambda: [poly(x) for x in points], number)
+            multipoint_us, multipoint_mad = measure_us(lambda: poly.multipoint_evaluate(points), number)
+            print(f"{degree:6d} {count:6d} {scalar_us:10.2f} {scalar_mad:13.2f} {multipoint_us:13.2f} {multipoint_mad:17.2f} {scalar_us / multipoint_us:7.2f}x")
 
 
 if __name__ == "__main__":

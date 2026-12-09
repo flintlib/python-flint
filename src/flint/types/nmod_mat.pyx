@@ -467,16 +467,20 @@ cdef class nmod_mat(flint_mat):
         cdef nn_ptr xs, ys
         cdef list result
 
-        values = list(vector)
+        values = vector if type(vector) is list else list(vector)
         expected_size = self.val.c
         result_size = self.val.r
         if result_size == 0:
             return []
-        if len(values) > expected_size:
-            values = values[:expected_size]
         vector_size = len(values)
+        if vector_size > expected_size:
+            vector_size = expected_size
         if vector_size == 0:
-            return [nmod(0, self.val.mod.n) for _ in range(result_size)]
+            result = [nmod.__new__(nmod) for _ in range(result_size)]
+            for i in range(result_size):
+                (<nmod>result[i]).mod = self.val.mod
+                (<nmod>result[i]).val = 0
+            return result
 
         input_size = <size_t>vector_size
         output_size = <size_t>result_size
@@ -501,8 +505,9 @@ cdef class nmod_mat(flint_mat):
 
             nmod_mat_mul_nmod_vec(ys, self.val, xs, vector_size)
 
-            result = [nmod(0, self.val.mod.n) for _ in range(result_size)]
+            result = [nmod.__new__(nmod) for _ in range(result_size)]
             for i in range(result_size):
+                (<nmod>result[i]).mod = self.val.mod
                 (<nmod>result[i]).val = ys[i]
             return result
         finally:
@@ -523,16 +528,20 @@ cdef class nmod_mat(flint_mat):
         cdef nn_ptr xs, ys
         cdef list result
 
-        values = list(vector)
+        values = vector if type(vector) is list else list(vector)
         expected_size = self.val.r
         result_size = self.val.c
         if result_size == 0:
             return []
-        if len(values) > expected_size:
-            values = values[:expected_size]
         vector_size = len(values)
+        if vector_size > expected_size:
+            vector_size = expected_size
         if vector_size == 0:
-            return [nmod(0, self.val.mod.n) for _ in range(result_size)]
+            result = [nmod.__new__(nmod) for _ in range(result_size)]
+            for i in range(result_size):
+                (<nmod>result[i]).mod = self.val.mod
+                (<nmod>result[i]).val = 0
+            return result
 
         input_size = <size_t>vector_size
         output_size = <size_t>result_size
@@ -557,8 +566,9 @@ cdef class nmod_mat(flint_mat):
 
             nmod_mat_nmod_vec_mul(ys, xs, vector_size, self.val)
 
-            result = [nmod(0, self.val.mod.n) for _ in range(result_size)]
+            result = [nmod.__new__(nmod) for _ in range(result_size)]
             for i in range(result_size):
+                (<nmod>result[i]).mod = self.val.mod
                 (<nmod>result[i]).val = ys[i]
             return result
         finally:
@@ -579,7 +589,7 @@ cdef class nmod_mat(flint_mat):
 
         if self.val.r != self.val.c:
             raise ValueError("need a square system and a compatible vector")
-        values = list(vector)
+        values = vector if type(vector) is list else list(vector)
         n = self.val.r
         if len(values) != n:
             raise ValueError("vector length must match the matrix dimension")
@@ -610,8 +620,9 @@ cdef class nmod_mat(flint_mat):
             if not success:
                 raise ZeroDivisionError("singular matrix in solve()")
 
-            result = [nmod(0, self.val.mod.n) for _ in range(n)]
+            result = [nmod.__new__(nmod) for _ in range(n)]
             for i in range(n):
+                (<nmod>result[i]).mod = self.val.mod
                 (<nmod>result[i]).val = ys[i]
             return result
         finally:
