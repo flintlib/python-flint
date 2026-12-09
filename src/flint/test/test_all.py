@@ -1527,6 +1527,37 @@ def test_nmod_poly():
     assert P([1],17).multipoint_evaluate([]) == []
     assert raises(lambda: p.multipoint_evaluate([0, []]), TypeError)
     assert raises(lambda: p.multipoint_evaluate([0, N(1,19)]), ValueError)
+
+    batch_polys = [p, P([1, 2, 4, 8], 17)]
+    batch_points = [0, 1, -1, 2, N(5,17), N(5,17)]
+    batch_values = P.multipoint_evaluate_many(batch_polys, batch_points)
+    assert batch_values == [
+        [poly(x) for x in batch_points] for poly in batch_polys
+    ]
+    assert P.multipoint_evaluate_many(
+        iter(batch_polys), iter(batch_points)
+    ) == batch_values
+    assert P.multipoint_evaluate_many(batch_polys, []) == [[], []]
+    assert P.multipoint_evaluate_many([], batch_points) == []
+    assert P.multipoint_evaluate_many(
+        [P([],17), P([1],17)], batch_points
+    ) == [
+        [N(0,17) for _ in batch_points],
+        [N(1,17) for _ in batch_points],
+    ]
+    assert raises(
+        lambda: P.multipoint_evaluate_many([p, P([1],19)], batch_points),
+        ValueError,
+    )
+    assert raises(
+        lambda: P.multipoint_evaluate_many([p, []], batch_points), TypeError
+    )
+    assert raises(
+        lambda: P.multipoint_evaluate_many([p], [N(1,19)]), ValueError
+    )
+    assert raises(
+        lambda: P.multipoint_evaluate_many([p], [[]]), TypeError
+    )
     assert p(P([1,2,3],17)) == P([12,11,11,9,11],17)
     assert raises(lambda: p({}), TypeError) # type: ignore
     p2 = P([3,4,5],17)
