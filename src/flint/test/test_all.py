@@ -1528,6 +1528,14 @@ def test_nmod_poly():
     assert raises(lambda: p.multipoint_evaluate([0, []]), TypeError)
     assert raises(lambda: p.multipoint_evaluate([0, N(1,19)]), ValueError)
 
+    # Exercise FLINT's fast subproduct-tree branch (length >= 32), in addition
+    # to the short-polynomial Horner branch covered above.
+    p_long = P([(17*i*i + 3*i + 1) % 17 for i in range(40)], 17)
+    long_points = list(range(-5, 70))
+    assert p_long.multipoint_evaluate(long_points) == [
+        p_long(x) for x in long_points
+    ]
+
     batch_polys = [p, P([1, 2, 4, 8], 17)]
     batch_points = [0, 1, -1, 2, N(5,17), N(5,17)]
     batch_values = P.multipoint_evaluate_many(batch_polys, batch_points)

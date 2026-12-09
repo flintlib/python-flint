@@ -473,7 +473,9 @@ cdef class nmod_poly(flint_poly):
                         "cannot coerce evaluation point at index %d to nmod" % i
                     )
 
-            nmod_poly_evaluate_nmod_vec_fast(ys, self.val, xs, n)
+            # Let FLINT choose Horner for short polynomials and the fast tree
+            # algorithm for longer ones.
+            nmod_poly_evaluate_nmod_vec(ys, self.val, xs, n)
 
             result = [nmod.__new__(nmod) for _ in range(n)]
             for i in range(n):
