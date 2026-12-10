@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flint import acb, acb_poly, arb, arb_poly, fmpq, fmpq_poly, fmpz, fmpz_poly
+from flint import arb_series, ctx, acb, acb_poly, arb, arb_poly, fmpq, fmpq_poly, fmpz, fmpz_poly
 from flint.test.helpers import is_close_acb, is_close_arb, is_close_arb_poly as is_close, raises
 
 
@@ -252,3 +252,28 @@ def test_arb_poly_unique_fmpz_poly() -> None:
     assert up is not None
     assert up == fmpz_poly([1, 2, 3])
     assert q.unique_fmpz_poly() is None
+
+
+def test_arb_poly_log_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close((1 + x).log_series(6), [0, 1, -fmpq(1, 2), fmpq(1, 3), -fmpq(1, 4), fmpq(1, 5)])
+    assert is_close((2 + x).log_series(6), [0.6931471805599453, fmpq(1, 2), -fmpq(1, 8), fmpq(1, 24), -fmpq(1, 64), fmpq(1, 160)])
+    # log(1) is exactly 0, so the length-1 result is the zero polynomial
+    assert len((1 + x).log_series(1)) == 0
+    for n in (1, 6, 20):
+        assert len((2 + x).log_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).log_series(n), ValueError)
+    p = x.log_series(6)
+    assert len(p) == 6 and all(not p[i].is_finite() for i in range(6))
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 20):
+            ctx.cap, ctx.prec = n, 53
+            for c0 in (1, 2):
+                s = arb_series([c0, 1]).log()
+                p = (c0 + x).log_series(n)
+                for i in range(n):
+                    assert is_close_arb(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
