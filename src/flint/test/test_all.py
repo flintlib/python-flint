@@ -1520,6 +1520,25 @@ def test_nmod_poly():
     assert P([1,2,3],17).repr() == "nmod_poly([1, 2, 3], 17)"
     p = P([3,4,5],17)
     assert p(14) == N(2,17)
+    points = [-2, 0, 1, 2, 14, 17, 123456789, N(5,17), flint.fmpz(-100)]
+    values = p.multipoint_evaluate(points)
+    assert values == [p(x) for x in points]
+    assert all(type(x) is N for x in values)
+    assert p.multipoint_evaluate(tuple(points)) == values
+    assert raises(lambda: p.multipoint_evaluate(iter(points)), TypeError)
+    assert P([],17).multipoint_evaluate(points) == [N(0,17) for _ in points]
+    assert P([1],17).multipoint_evaluate([]) == []
+    assert raises(lambda: p.multipoint_evaluate([0, []]), TypeError)
+    assert raises(lambda: p.multipoint_evaluate([0, N(1,19)]), ValueError)
+
+    # Exercise FLINT's fast subproduct-tree branch (length >= 32), in addition
+    # to the short-polynomial Horner branch covered above.
+    p_long = P([(17*i*i + 3*i + 1) % 17 for i in range(40)], 17)
+    long_points = list(range(-5, 70))
+    assert p_long.multipoint_evaluate(long_points) == [
+        p_long(x) for x in long_points
+    ]
+
     assert p(P([1,2,3],17)) == P([12,11,11,9,11],17)
     assert raises(lambda: p({}), TypeError) # type: ignore
     p2 = P([3,4,5],17)
@@ -1608,6 +1627,7 @@ def test_nmod_mat():
     assert raises(lambda: M(None), TypeError)
     assert raises(lambda: M(None,17), TypeError)
     assert M(2,3,17) == M(2,3,[0,0,0,0,0,0],17)
+
     assert raises(lambda: M(2,3,[0,0,0,0,0],17), ValueError)
     assert raises(lambda: M(2,3,[0,1],[1,2],17), TypeError)
     assert M([[1,2,3],[4,5,6]], 5) == M(2,3,[1,2,3,4,5,6], 5)

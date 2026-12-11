@@ -1,6 +1,10 @@
 cimport cython
 from cpython.list cimport PyList_Size as PyList_GET_SIZE
 from flint.flint_base.flint_base cimport flint_poly
+from flint.flintlib.types.flint cimport SIZEOF_ULONG, nn_ptr, slong
+from libc.stdint cimport SIZE_MAX
+from libc.stddef cimport size_t
+cimport libc.stdlib
 from flint.utils.typecheck cimport typecheck
 from flint.types.fmpz cimport fmpz, any_as_fmpz
 from flint.types.fmpz_poly cimport any_as_fmpz_poly
@@ -8,7 +12,7 @@ from flint.types.fmpz_poly cimport fmpz_poly
 from flint.types.nmod cimport any_as_nmod
 from flint.types.nmod cimport nmod
 
-from flint.flintlib.functions.nmod cimport nmod_init
+from flint.flintlib.functions.nmod cimport nmod_init, nmod_t
 from flint.flintlib.functions.nmod_poly cimport *
 from flint.flintlib.functions.nmod_poly_factor cimport *
 from flint.flintlib.functions.fmpz_poly cimport fmpz_poly_get_nmod_poly
@@ -424,6 +428,63 @@ cdef class nmod_poly(flint_poly):
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
         nmod_poly_compose_mod(res.val, self.val, (<nmod_poly>g).val, (<nmod_poly>h).val)
         return res
+
+    def multipoint_evaluate(self, vals):
+        """
+        Evaluate this polynomial at a list of points.
+
+        The points must be coercible to nmod with the same modulus as
+        this polynomial. The returned values are in the same order as
+        the input points.
+
+            >>> p = nmod_poly([1, 2, 3], 17)
+            >>> [int(y) for y in p.multipoint_evaluate([0, 1, 2])]
+            [1, 6, 0]
+        """
+        cdef Py_ssize_t point_count
+        cdef slong n, i
+        cdef nn_ptr storage = NULL
+        cdef nn_ptr xs
+        cdef nn_ptr ys
+        cdef list result
+
+        if not isinstance(vals, (list, tuple)):
+            raise TypeError("Input must be a list of points")
+
+        point_count = len(vals)
+        if point_count == 0:
+            return []
+
+        # Allocate input and output arrays together. Use SIZEOF_ULONG rather
+        # than sizeof(ulong) because of Cython's 64-bit Windows sizeof issue.
+        if point_count > (<size_t>SIZE_MAX) // (2 * SIZEOF_ULONG):
+            raise OverflowError("too many evaluation points")
+        n = point_count
+
+        storage = <nn_ptr>libc.stdlib.malloc(<size_t>n * 2 * SIZEOF_ULONG)
+        if storage is NULL:
+            raise MemoryError("malloc returned a null pointer")
+
+        xs = storage
+        ys = storage + n
+        try:
+            for i in range(n):
+                if not any_as_nmod(&xs[i], vals[i], self.val.mod):
+                    raise TypeError(
+                        "cannot coerce evaluation point at index %d to nmod" % i
+                    )
+
+            # Let FLINT choose Horner for short polynomials and the fast tree
+            # algorithm for longer ones.
+            nmod_poly_evaluate_nmod_vec(ys, self.val, xs, n)
+
+            result = [nmod.__new__(nmod) for _ in range(n)]
+            for i in range(n):
+                (<nmod>result[i]).mod = self.val.mod
+                (<nmod>result[i]).val = ys[i]
+            return result
+        finally:
+            libc.stdlib.free(storage)
 
     def __call__(self, other):
         cdef mp_limb_t c
