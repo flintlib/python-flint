@@ -186,9 +186,8 @@ Changes (0.10.0):
   Fix a memory leak in `gr_ctx.to_str()` by freeing the string returned
   by `gr_get_str()` with `flint_free()`. (EZ)
 - [gh-467](https://github.com/flintlib/python-flint/pull/467),
-  Add `multipoint_evaluate` and `multipoint_evaluate_many` methods to
-  `nmod_poly`, with the latter reusing a subproduct tree across multiple
-  polynomials. Add `mul_vec`, `vec_mul` and `solve_vec` to `nmod_mat`. (EZ)
+  Add `multipoint_evaluate()` to `nmod_poly` for evaluating a polynomial
+  at multiple points. (EZ)
 
 - [gh-435](https://github.com/flintlib/python-flint/issues/435),
   Fix a memory leak in `str()` (and so in `repr()`, which uses it unless

@@ -1,9 +1,6 @@
 cimport cython
 
-from flint.flintlib.types.flint cimport SIZEOF_ULONG, nn_ptr, slong, ulong, mp_limb_t
-from libc.stddef cimport size_t
-from libc.stdint cimport SIZE_MAX
-cimport libc.stdlib
+from flint.flintlib.types.flint cimport ulong, mp_limb_t
 from flint.flintlib.functions.nmod cimport nmod_t
 
 from flint.flintlib.functions.nmod_poly cimport (
@@ -33,12 +30,9 @@ from flint.flintlib.functions.nmod_mat cimport (
     nmod_mat_add,
     nmod_mat_sub,
     nmod_mat_mul,
-    nmod_mat_mul_nmod_vec,
-    nmod_mat_nmod_vec_mul,
     nmod_mat_pow,
     nmod_mat_inv,
     nmod_mat_solve,
-    nmod_mat_solve_vec,
     nmod_mat_nullspace,
     nmod_mat_det,
     nmod_mat_rref,
@@ -451,182 +445,6 @@ cdef class nmod_mat(flint_mat):
         if not result:
             raise ZeroDivisionError("singular matrix in solve()")
         return u
-
-    def mul_vec(self, vector):
-        """
-        Return the product of this matrix and a column vector.
-
-        The input is truncated to the number of columns or extended with
-        zeros when shorter, matching FLINT's nmod_mat_mul_nmod_vec.
-        The result is a list of nmod values.
-        """
-        cdef list values
-        cdef slong vector_size, expected_size, result_size, i
-        cdef size_t input_size, output_size, max_elements
-        cdef nn_ptr storage = NULL
-        cdef nn_ptr xs, ys
-        cdef list result
-
-        values = vector if type(vector) is list else list(vector)
-        expected_size = self.val.c
-        result_size = self.val.r
-        if result_size == 0:
-            return []
-        vector_size = len(values)
-        if vector_size > expected_size:
-            vector_size = expected_size
-        if vector_size == 0:
-            result = [nmod.__new__(nmod) for _ in range(result_size)]
-            for i in range(result_size):
-                (<nmod>result[i]).mod = self.val.mod
-                (<nmod>result[i]).val = 0
-            return result
-
-        input_size = <size_t>vector_size
-        output_size = <size_t>result_size
-        max_elements = (<size_t>SIZE_MAX) // SIZEOF_ULONG
-        if input_size > max_elements or output_size > max_elements - input_size:
-            raise OverflowError("matrix-vector dimensions are too large")
-
-        storage = <nn_ptr>libc.stdlib.malloc(
-            (input_size + output_size) * SIZEOF_ULONG
-        )
-        if storage is NULL:
-            raise MemoryError("malloc returned a null pointer")
-
-        xs = storage
-        ys = storage + vector_size
-        try:
-            for i in range(vector_size):
-                if not any_as_nmod(&xs[i], values[i], self.val.mod):
-                    raise TypeError(
-                        "cannot coerce vector entry at index %d to nmod" % i
-                    )
-
-            nmod_mat_mul_nmod_vec(ys, self.val, xs, vector_size)
-
-            result = [nmod.__new__(nmod) for _ in range(result_size)]
-            for i in range(result_size):
-                (<nmod>result[i]).mod = self.val.mod
-                (<nmod>result[i]).val = ys[i]
-            return result
-        finally:
-            libc.stdlib.free(storage)
-
-    def vec_mul(self, vector):
-        """
-        Return the product of a row vector and this matrix.
-
-        The input is truncated to the number of rows or extended with
-        zeros when shorter, matching FLINT's nmod_mat_nmod_vec_mul.
-        The result is a list of nmod values.
-        """
-        cdef list values
-        cdef slong vector_size, expected_size, result_size, i
-        cdef size_t input_size, output_size, max_elements
-        cdef nn_ptr storage = NULL
-        cdef nn_ptr xs, ys
-        cdef list result
-
-        values = vector if type(vector) is list else list(vector)
-        expected_size = self.val.r
-        result_size = self.val.c
-        if result_size == 0:
-            return []
-        vector_size = len(values)
-        if vector_size > expected_size:
-            vector_size = expected_size
-        if vector_size == 0:
-            result = [nmod.__new__(nmod) for _ in range(result_size)]
-            for i in range(result_size):
-                (<nmod>result[i]).mod = self.val.mod
-                (<nmod>result[i]).val = 0
-            return result
-
-        input_size = <size_t>vector_size
-        output_size = <size_t>result_size
-        max_elements = (<size_t>SIZE_MAX) // SIZEOF_ULONG
-        if input_size > max_elements or output_size > max_elements - input_size:
-            raise OverflowError("vector-matrix dimensions are too large")
-
-        storage = <nn_ptr>libc.stdlib.malloc(
-            (input_size + output_size) * SIZEOF_ULONG
-        )
-        if storage is NULL:
-            raise MemoryError("malloc returned a null pointer")
-
-        xs = storage
-        ys = storage + vector_size
-        try:
-            for i in range(vector_size):
-                if not any_as_nmod(&xs[i], values[i], self.val.mod):
-                    raise TypeError(
-                        "cannot coerce vector entry at index %d to nmod" % i
-                    )
-
-            nmod_mat_nmod_vec_mul(ys, xs, vector_size, self.val)
-
-            result = [nmod.__new__(nmod) for _ in range(result_size)]
-            for i in range(result_size):
-                (<nmod>result[i]).mod = self.val.mod
-                (<nmod>result[i]).val = ys[i]
-            return result
-        finally:
-            libc.stdlib.free(storage)
-
-    def solve_vec(self, vector):
-        """
-        Solve self * x = vector for x, assuming that self is square and
-        invertible. The right-hand side must have exactly nrows() entries.
-        """
-        cdef list values
-        cdef slong n, i
-        cdef int success
-        cdef size_t vector_size, max_elements
-        cdef nn_ptr storage = NULL
-        cdef nn_ptr xs, ys
-        cdef list result
-
-        if self.val.r != self.val.c:
-            raise ValueError("need a square system and a compatible vector")
-        values = vector if type(vector) is list else list(vector)
-        n = self.val.r
-        if len(values) != n:
-            raise ValueError("vector length must match the matrix dimension")
-        if n == 0:
-            return []
-
-        vector_size = <size_t>n
-        max_elements = (<size_t>SIZE_MAX) // SIZEOF_ULONG
-        if vector_size > max_elements // 2:
-            raise OverflowError("matrix-vector dimensions are too large")
-
-        storage = <nn_ptr>libc.stdlib.malloc(
-            2 * vector_size * SIZEOF_ULONG
-        )
-        if storage is NULL:
-            raise MemoryError("malloc returned a null pointer")
-
-        xs = storage
-        ys = storage + n
-        try:
-            for i in range(n):
-                if not any_as_nmod(&xs[i], values[i], self.val.mod):
-                    raise TypeError(
-                        "cannot coerce vector entry at index %d to nmod" % i
-                    )
-
-            success = nmod_mat_solve_vec(ys, self.val, xs)
-            if not success:
-                raise ZeroDivisionError("singular matrix in solve()")
-
-            result = [nmod.__new__(nmod) for _ in range(n)]
-            for i in range(n):
-                (<nmod>result[i]).mod = self.val.mod
-                (<nmod>result[i]).val = ys[i]
-            return result
-        finally:
-            libc.stdlib.free(storage)
 
     def rref(self, inplace=False):
         """

@@ -429,19 +429,18 @@ cdef class nmod_poly(flint_poly):
         nmod_poly_compose_mod(res.val, self.val, (<nmod_poly>other).val, (<nmod_poly>modulus).val)
         return res
 
-    def multipoint_evaluate(self, points):
+    def multipoint_evaluate(self, vals):
         """
-        Evaluate this polynomial at several points.
+        Evaluate this polynomial at a list of points.
 
-        The points may be any iterable of values coercible to nmod with
-        the same modulus as this polynomial. The returned list contains
-        nmod values in the same order as the input points.
+        The points must be coercible to nmod with the same modulus as
+        this polynomial. The returned values are in the same order as
+        the input points.
 
             >>> p = nmod_poly([1, 2, 3], 17)
             >>> [int(y) for y in p.multipoint_evaluate([0, 1, 2])]
             [1, 6, 0]
         """
-        cdef list point_list
         cdef Py_ssize_t point_count
         cdef slong n, i
         cdef nn_ptr storage = NULL
@@ -449,8 +448,10 @@ cdef class nmod_poly(flint_poly):
         cdef nn_ptr ys
         cdef list result
 
-        point_list = points if type(points) is list else list(points)
-        point_count = len(point_list)
+        if not isinstance(vals, (list, tuple)):
+            raise TypeError("Input must be a list of points")
+
+        point_count = len(vals)
         if point_count == 0:
             return []
 
@@ -468,7 +469,7 @@ cdef class nmod_poly(flint_poly):
         ys = storage + n
         try:
             for i in range(n):
-                if not any_as_nmod(&xs[i], point_list[i], self.val.mod):
+                if not any_as_nmod(&xs[i], vals[i], self.val.mod):
                     raise TypeError(
                         "cannot coerce evaluation point at index %d to nmod" % i
                     )
@@ -483,88 +484,6 @@ cdef class nmod_poly(flint_poly):
                 (<nmod>result[i]).val = ys[i]
             return result
         finally:
-            libc.stdlib.free(storage)
-
-    @staticmethod
-    def multipoint_evaluate_many(polynomials, points):
-        """
-        Evaluate several nmod polynomials at the same points.
-
-        A single FLINT subproduct tree is built for the points and reused
-        for every polynomial. All polynomials must have the same modulus.
-        The returned value is a list of result lists, in input order.
-        """
-        cdef list poly_list
-        cdef list point_list
-        cdef Py_ssize_t poly_count, point_count
-        cdef slong n, i, j
-        cdef ulong modulus
-        cdef nmod_t mod
-        cdef nn_ptr storage = NULL
-        cdef nn_ptr xs, ys
-        cdef nn_ptr *tree = NULL
-        cdef nmod_poly poly
-        cdef list results, values
-
-        poly_list = polynomials if type(polynomials) is list else list(polynomials)
-        poly_count = len(poly_list)
-        if poly_count == 0:
-            return []
-
-        if not typecheck(poly_list[0], nmod_poly):
-            raise TypeError("all inputs must be nmod_poly instances")
-        modulus = (<nmod_poly>poly_list[0]).val.mod.n
-        for i in range(poly_count):
-            if not typecheck(poly_list[i], nmod_poly):
-                raise TypeError("all inputs must be nmod_poly instances")
-            if (<nmod_poly>poly_list[i]).val.mod.n != modulus:
-                raise ValueError("all polynomials must have the same modulus")
-
-        point_list = points if type(points) is list else list(points)
-        point_count = len(point_list)
-        if point_count == 0:
-            return [[] for _ in range(poly_count)]
-
-        if point_count > (<size_t>SIZE_MAX) // (2 * SIZEOF_ULONG):
-            raise OverflowError("too many evaluation points")
-        n = point_count
-        nmod_init(&mod, modulus)
-
-        storage = <nn_ptr>libc.stdlib.malloc(<size_t>n * 2 * SIZEOF_ULONG)
-        if storage is NULL:
-            raise MemoryError("malloc returned a null pointer")
-
-        xs = storage
-        ys = storage + n
-        try:
-            for i in range(n):
-                if not any_as_nmod(&xs[i], point_list[i], mod):
-                    raise TypeError(
-                        "cannot coerce evaluation point at index %d to nmod" % i
-                    )
-
-            tree = _nmod_poly_tree_alloc(n)
-            if tree is NULL:
-                raise MemoryError("FLINT returned a null subproduct tree")
-
-            _nmod_poly_tree_build(tree, xs, n, mod)
-
-            results = []
-            for i in range(poly_count):
-                poly = <nmod_poly>poly_list[i]
-                _nmod_poly_evaluate_nmod_vec_fast_precomp(
-                    ys, poly.val.coeffs, poly.val.length, tree, n, mod
-                )
-                values = [nmod.__new__(nmod) for _ in range(n)]
-                for j in range(n):
-                    (<nmod>values[j]).mod = mod
-                    (<nmod>values[j]).val = ys[j]
-                results.append(values)
-
-            return results
-        finally:
-            if tree != NULL:
-                _nmod_poly_tree_free(tree, n)
             libc.stdlib.free(storage)
 
     def __call__(self, other):
