@@ -530,3 +530,22 @@ cdef class acb_poly(flint_poly):
         u = acb_poly.__new__(acb_poly)
         acb_poly_log_series(u.val, self.val, n, getprec())
         return u
+
+    def lgamma_series(self, long n):
+        """
+        Return the power series of lgamma(self) truncated to length n.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([0, 1])
+        >>> p = (1 + x).lgamma_series(3)
+        >>> ctx.dps = 10
+        >>> print(p[1].str(8, radius=False), p[2].str(8, radius=False))
+        -0.57721566 0.82246703
+        >>> ctx.default()
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_lgamma_series(u.val, self.val, n, getprec())
+        return u
