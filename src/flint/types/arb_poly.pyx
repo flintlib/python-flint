@@ -435,7 +435,7 @@ cdef class arb_poly(flint_poly):
         else:
             return None
 
-    def log_series(self, long n):
+    def log_series(self, slong n):
         """
         Return the power series of log(self) truncated to length n.
 
@@ -451,7 +451,7 @@ cdef class arb_poly(flint_poly):
         arb_poly_log_series(u.val, self.val, n, getprec())
         return u
 
-    def lgamma_series(self, long n):
+    def lgamma_series(self, slong n):
         """
         Return the power series of lgamma(self) truncated to length n.
 
