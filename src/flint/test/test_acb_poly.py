@@ -318,3 +318,23 @@ def test_acb_poly_lgamma_series() -> None:
                     assert is_close_acb(p[i], s[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_exp_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close(x.exp_series(5), [1, 1, fmpq(1, 2), fmpq(1, 6), fmpq(1, 24)])
+    for n in (1, 6, 20):
+        assert len((2 + x).exp_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: x.exp_series(n), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 20):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (0, 1, 3):
+                s = acb_series([c0, 1]).exp()
+                p = (c0 + x).exp_series(n)
+                for i in range(n):
+                    assert is_close_acb(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
