@@ -323,3 +323,26 @@ def test_arb_poly_exp_series() -> None:
                     assert is_close_arb(p[i], s[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_arb_poly_gamma_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close((1 + x).gamma_series(4),
+                    [1, -0.5772156649015329, 0.9890559953279726, -0.9074790760808862])
+    for n in (1, 6, 20):
+        assert len((2 + x).gamma_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).gamma_series(n), ValueError)
+    p = x.gamma_series(4)
+    assert all(not p[i].is_finite() for i in range(4))
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 20):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (1, 2, 0.5):
+                s = arb_series([c0, 1]).gamma()
+                p = (c0 + x).gamma_series(n)
+                for i in range(n):
+                    assert is_close_arb(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec

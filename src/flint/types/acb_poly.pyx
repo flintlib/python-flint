@@ -568,3 +568,22 @@ cdef class acb_poly(flint_poly):
         u = acb_poly.__new__(acb_poly)
         acb_poly_exp_series(u.val, self.val, n, getprec())
         return u
+
+    def gamma_series(self, slong n):
+        """
+        Return the power series of gamma(self) truncated to length n.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([1, 1])
+        >>> p = x.gamma_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        1.0000000 -0.57721566
+        >>> ctx.default()
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_gamma_series(u.val, self.val, n, getprec())
+        return u
