@@ -346,3 +346,27 @@ def test_arb_poly_gamma_series() -> None:
                     assert is_close_arb(p[i], s[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_arb_poly_rgamma_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close((1 + x).rgamma_series(4),
+                    [1, 0.5772156649015329, -0.6558780715202539, -0.04200263503409524])
+    for n in (1, 6, 20):
+        assert len((2 + x).rgamma_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).rgamma_series(n), ValueError)
+    # 1/gamma is entire with a zero at 0
+    p = x.rgamma_series(4)
+    assert is_close(p, [0, 1, 0.5772156649015329, -0.6558780715202539])
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 20):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (0, 1, 2, 0.5):
+                s = arb_series([c0, 1]).rgamma()
+                p = (c0 + x).rgamma_series(n)
+                for i in range(n):
+                    assert is_close_arb(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
