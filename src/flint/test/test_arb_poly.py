@@ -370,3 +370,29 @@ def test_arb_poly_rgamma_series() -> None:
                     assert is_close_arb(p[i], s[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_arb_poly_digamma_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close((1 + x).digamma_series(4),
+                    [-0.5772156649015329, 1.6449340668482264,
+                     -1.2020569031595942, 1.0823232337111382])
+    for n in (1, 6, 20):
+        assert len((2 + x).digamma_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).digamma_series(n), ValueError)
+    # pole at 0
+    p = x.digamma_series(4)
+    assert all(not p[i].is_finite() for i in range(4))
+    old_prec = ctx.prec
+    try:
+        ctx.prec = 100
+        for n in (1, 6, 20):
+            # d/dx lgamma(f) = digamma(f) * f'
+            for f in (1 + x, 2 + x, 0.5 + x, 1 + x + x**2):
+                d = f.lgamma_series(n + 1).derivative()
+                q = (f.digamma_series(n) * f.derivative()).truncate(n)
+                for i in range(n):
+                    assert is_close_arb(q[i], d[i])
+    finally:
+        ctx.prec = old_prec

@@ -526,3 +526,22 @@ cdef class arb_poly(flint_poly):
         u = arb_poly.__new__(arb_poly)
         arb_poly_rgamma_series(u.val, self.val, n, getprec())
         return u
+
+    def digamma_series(self, slong n):
+        """
+        Return the power series of digamma(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([1, 1])
+        >>> p = x.digamma_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        -0.57721566 1.6449341
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_digamma_series(u.val, self.val, n, getprec())
+        return u
