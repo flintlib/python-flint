@@ -646,3 +646,27 @@ cdef class acb_poly(flint_poly):
         v = acb_poly.__new__(acb_poly)
         acb_poly_sin_cos_series(u.val, v.val, self.val, n, getprec())
         return u, v
+
+    def zeta_series(self, slong n, a=1, bint deflate=False):
+        """
+        Return the power series of the Riemann or Hurwitz zeta function
+        zeta(self, a) truncated to length n.
+
+        If ``deflate`` is true, zeta(self, a) - 1/(self - 1) is
+        computed instead, which is regular at self = 1.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([2, 1])
+        >>> p = x.zeta_series(3)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        1.6449341 -0.93754825
+        >>> ctx.default()
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        a = acb(a)
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_zeta_series(u.val, self.val, (<acb>a).val, deflate, n, getprec())
+        return u

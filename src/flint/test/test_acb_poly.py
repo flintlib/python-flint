@@ -440,3 +440,41 @@ def test_acb_poly_sin_cos_series() -> None:
             assert is_close(one, [1])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_zeta_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((2 + x).zeta_series(4),
+                    [1.6449340668482264, -0.9375482543158437,
+                     0.9946401171494505, -1.0000243004738408])
+    # Hurwitz zeta: zeta(s, 2) = zeta(s) - 1
+    assert is_close((2 + x).zeta_series(4, a=2),
+                    [0.6449340668482264, -0.9375482543158437,
+                     0.9946401171494505, -1.0000243004738408])
+    # Deflated zeta around s = 1: coefficients (-1)^k gamma_k / k!
+    assert is_close((1 + x).zeta_series(4, deflate=True),
+                    [0.5772156649015329, 0.07281584548367672,
+                     -0.004845181596436159, -0.0003423057367172243])
+    # Simple pole at s = 1 without deflation
+    p = (1 + x).zeta_series(4)
+    assert all(not p[i].is_finite() for i in range(4))
+    for n in (1, 6, 20):
+        assert len((2 + x).zeta_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (2 + x).zeta_series(n), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 12):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (2, 3, 0.5, -1, acb(0.5, 14.134725141734693)):
+                for a in (1, 2.5):
+                    S = acb_series([c0, 1]).zeta(a)
+                    p = (c0 + x).zeta_series(n, a)
+                    for i in range(n):
+                        assert is_close_acb(p[i], S[i])
+            S = acb_series([1, 1]).zeta(deflate=True)
+            p = (1 + x).zeta_series(n, deflate=True)
+            for i in range(n):
+                assert is_close_acb(p[i], S[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
