@@ -431,7 +431,7 @@ cdef class nmod_poly(flint_poly):
 
     def multipoint_evaluate(self, vals):
         """
-        Evaluate this polynomial at a list of points.
+        Evaluate this polynomial at a list or tuple of points.
 
         The points must be coercible to nmod with the same modulus as
         this polynomial. The returned values are in the same order as
@@ -488,6 +488,8 @@ cdef class nmod_poly(flint_poly):
 
     def __call__(self, other):
         cdef mp_limb_t c
+        if isinstance(other, (list, tuple)):
+            return self.multipoint_evaluate(other)
         if any_as_nmod(&c, other, self.val.mod):
             v = nmod(0, self.modulus())
             (<nmod>v).val = nmod_poly_evaluate_nmod(self.val, c)

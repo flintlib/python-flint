@@ -1523,6 +1523,8 @@ def test_nmod_poly():
     assert values == [p(x) for x in points]
     assert all(type(x) is N for x in values)
     assert p.multipoint_evaluate(tuple(points)) == values
+    assert p(points) == values
+    assert p(tuple(points)) == values
     assert raises(lambda: p.multipoint_evaluate(iter(points)), TypeError)
     assert P([],17).multipoint_evaluate(points) == [N(0,17) for _ in points]
     assert P([1],17).multipoint_evaluate([]) == []
