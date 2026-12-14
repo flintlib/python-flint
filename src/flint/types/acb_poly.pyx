@@ -516,6 +516,28 @@ cdef class acb_poly(flint_poly):
         mag_clear(m)
         return r
 
+    @property
+    def real(self):
+        """
+        Coefficientwise real part of this polynomial as an *arb_poly*.
+
+        >>> from flint import acb_poly
+        >>> acb_poly([1 + 2j, 3 - 4j]).real
+        3.00000000000000*x + 1.00000000000000
+        """
+        return arb_poly([c.real for c in self.coeffs()])
+
+    @property
+    def imag(self):
+        """
+        Coefficientwise imaginary part of this polynomial as an *arb_poly*.
+
+        >>> from flint import acb_poly
+        >>> acb_poly([1 + 2j, 3 - 4j]).imag
+        (-4.00000000000000)*x + 2.00000000000000
+        """
+        return arb_poly([c.imag for c in self.coeffs()])
+
     def log_series(self, slong n):
         """
         Return the power series of log(self) truncated to length n.

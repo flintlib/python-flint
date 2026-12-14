@@ -639,7 +639,6 @@ cdef class arb_poly(flint_poly):
         if n < 1:
             raise ValueError("n must be positive")
         z = arb(z)
-        w = acb_poly(self).polylog_series(z, n).coeffs()
-        if any(0 not in c.imag for c in w):
+        if not z <= 1:
             return arb_poly([arb.nan()] * n)
-        return arb_poly([c.real for c in w])
+        return acb_poly(self).polylog_series(z, n).real

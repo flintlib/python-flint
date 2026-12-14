@@ -540,3 +540,13 @@ def test_acb_poly_polylog_series() -> None:
                         assert is_close_acb(p[i], S[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_real_imag() -> None:
+    p = acb_poly([1 + 2j, 3 - 4j, 5])
+    assert isinstance(p.real, arb_poly)
+    assert isinstance(p.imag, arb_poly)
+    assert [float(c) for c in p.real.coeffs()] == [1.0, 3.0, 5.0]
+    assert [float(c) for c in p.imag.coeffs()] == [2.0, -4.0, 0.0]
+    assert len(acb_poly().real) == 0
+    assert len(acb_poly().imag) == 0
