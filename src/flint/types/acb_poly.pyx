@@ -625,3 +625,24 @@ cdef class acb_poly(flint_poly):
         u = acb_poly.__new__(acb_poly)
         acb_poly_digamma_series(u.val, self.val, n, getprec())
         return u
+
+    def sin_cos_series(self, slong n):
+        """
+        Return the power series of sin(self) and cos(self), as a tuple
+        ``(sin, cos)``, each truncated to length n.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([0, 1])
+        >>> s, c = x.sin_cos_series(4)
+        >>> ctx.dps = 10
+        >>> print(s[3].str(8, radius=False), c[2].str(8, radius=False))
+        -0.16666667 -0.50000000
+        >>> ctx.default()
+        """
+        cdef acb_poly u, v
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = acb_poly.__new__(acb_poly)
+        v = acb_poly.__new__(acb_poly)
+        acb_poly_sin_cos_series(u.val, v.val, self.val, n, getprec())
+        return u, v

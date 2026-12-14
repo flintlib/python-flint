@@ -545,3 +545,24 @@ cdef class arb_poly(flint_poly):
         u = arb_poly.__new__(arb_poly)
         arb_poly_digamma_series(u.val, self.val, n, getprec())
         return u
+
+    def sin_cos_series(self, slong n):
+        """
+        Return the power series of sin(self) and cos(self), as a tuple
+        ``(sin, cos)``, each truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> s, c = x.sin_cos_series(4)
+        >>> ctx.dps = 10
+        >>> print(s[3].str(8, radius=False), c[2].str(8, radius=False))
+        -0.16666667 -0.50000000
+        >>> ctx.default()
+        """
+        cdef arb_poly u, v
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        v = arb_poly.__new__(arb_poly)
+        arb_poly_sin_cos_series(u.val, v.val, self.val, n, getprec())
+        return u, v

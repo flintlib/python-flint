@@ -411,3 +411,32 @@ def test_acb_poly_digamma_series() -> None:
                     assert is_close_acb(q[i], d[i])
     finally:
         ctx.prec = old_prec
+
+
+def test_acb_poly_sin_cos_series() -> None:
+    x = acb_poly([0, 1])
+    s, c = x.sin_cos_series(6)
+    assert is_close(s, [0, 1, 0, -fmpq(1, 6), 0, fmpq(1, 120)])
+    assert is_close(c, [1, 0, -fmpq(1, 2), 0, fmpq(1, 24), 0])
+    for n in (1, 6, 20):
+        s, c = (1 + x).sin_cos_series(n)
+        assert len(s) == n and len(c) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: x.sin_cos_series(n), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 20):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (0, 1, 2, 0.5):
+                S, C = acb_series([c0, 1]).sin_cos()
+                s, c = (c0 + x).sin_cos_series(n)
+                for i in range(n):
+                    assert is_close_acb(s[i], S[i])
+                    assert is_close_acb(c[i], C[i])
+            # sin^2 + cos^2 = 1
+            f = 1 + x + x**2
+            s, c = f.sin_cos_series(n)
+            one = (s * s + c * c).truncate(n)
+            assert is_close(one, [1])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
