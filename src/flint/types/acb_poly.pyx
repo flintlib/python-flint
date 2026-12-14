@@ -9,6 +9,7 @@ from flint.types.acb cimport acb_set_python
 from flint.types.acb cimport any_as_acb
 from flint.types.acb cimport acb
 from flint.types.fmpz cimport fmpz
+from flint.types.fmpz cimport any_as_fmpz
 from flint.types.fmpq cimport fmpq
 from flint.types.arb cimport arb
 
@@ -669,4 +670,27 @@ cdef class acb_poly(flint_poly):
         a = acb(a)
         u = acb_poly.__new__(acb_poly)
         acb_poly_zeta_series(u.val, self.val, (<acb>a).val, deflate, n, getprec())
+        return u
+
+    def lambertw_series(self, slong n, branch=0):
+        """
+        Return the power series of the Lambert W function W_k(self)
+        truncated to length n, where ``branch`` is the integer k.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([0, 1])
+        >>> p = x.lambertw_series(5)
+        >>> ctx.dps = 10
+        >>> print(p[3].str(8, radius=False), p[4].str(8, radius=False))
+        1.5000000 -2.6666667
+        >>> ctx.default()
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        k = any_as_fmpz(branch)
+        if k is NotImplemented:
+            raise TypeError("branch must be an integer")
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_lambertw_series(u.val, self.val, (<fmpz>k).val, 0, n, getprec())
         return u

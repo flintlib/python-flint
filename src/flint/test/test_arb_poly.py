@@ -463,3 +463,33 @@ def test_arb_poly_zeta_series() -> None:
                 assert is_close_arb(p[i], S[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_arb_poly_lambertw_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close(x.lambertw_series(5),
+                    [0, 1, -1, fmpq(3, 2), -fmpq(8, 3)])
+    assert is_close((1 + x).lambertw_series(4),
+                    [0.5671432904097838, 0.3618962566348892,
+                     -0.10727032314107185, 0.04561142071360023])
+    # lower real branch
+    assert is_close((-0.2 + x).lambertw_series(3, -1),
+                    [-2.5426413577735263, -8.241194056417904,
+                     -11.945331481350212])
+    for n in (1, 6, 20):
+        assert len((1 + x).lambertw_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).lambertw_series(n), ValueError)
+    for k in (1, -2, 2):
+        assert raises(lambda: (1 + x).lambertw_series(3, k), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 12):
+            ctx.cap, ctx.prec = n, 100
+            for c0, k in ((0.5, 0), (1, 0), (2, 0), (-0.2, 0), (-0.2, -1)):
+                S = arb_series([c0, 1]).lambertw(k)
+                p = (c0 + x).lambertw_series(n, k)
+                for i in range(n):
+                    assert is_close_arb(p[i], S[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec

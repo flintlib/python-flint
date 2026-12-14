@@ -478,3 +478,36 @@ def test_acb_poly_zeta_series() -> None:
                 assert is_close_acb(p[i], S[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_lambertw_series() -> None:
+    x = acb_poly([0, 1])
+    # W(x) = x - x^2 + 3/2 x^3 - 8/3 x^4 + 125/24 x^5 - ...
+    assert is_close(x.lambertw_series(5),
+                    [0, 1, -1, fmpq(3, 2), -fmpq(8, 3)])
+    assert is_close((1 + x).lambertw_series(4),
+                    [0.5671432904097838, 0.3618962566348892,
+                     -0.10727032314107185, 0.04561142071360023])
+    for n in (1, 6, 20):
+        assert len((1 + x).lambertw_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).lambertw_series(n), ValueError)
+    assert raises(lambda: (1 + x).lambertw_series(3, 1.5), TypeError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 12):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (0.5, 1, 2, acb(1, 2)):
+                for k in (0, 1, -1, 2):
+                    S = acb_series([c0, 1]).lambertw(k)
+                    p = (c0 + x).lambertw_series(n, k)
+                    for i in range(n):
+                        assert is_close_acb(p[i], S[i])
+            # W(z) exp(W(z)) = z
+            f = 1 + x + x**2
+            w = f.lambertw_series(n)
+            e = w.exp_series(n)
+            expected = [1, 1, 1][:n] + [0] * max(n - 3, 0)
+            assert is_close((w * e).truncate(n), expected)
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec

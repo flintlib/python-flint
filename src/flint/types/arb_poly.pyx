@@ -590,3 +590,30 @@ cdef class arb_poly(flint_poly):
         u = arb_poly.__new__(arb_poly)
         arb_poly_zeta_series(u.val, self.val, (<arb>a).val, deflate, n, getprec())
         return u
+
+    def lambertw_series(self, slong n, int branch=0):
+        """
+        Return the power series of the Lambert W function W_k(self)
+        truncated to length n. The branch k must be 0 or -1.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> p = x.lambertw_series(5)
+        >>> ctx.dps = 10
+        >>> print(p[3].str(8, radius=False), p[4].str(8, radius=False))
+        1.5000000 -2.6666667
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        cdef int flags
+        if n < 1:
+            raise ValueError("n must be positive")
+        if branch == 0:
+            flags = 0
+        elif branch == -1:
+            flags = 1
+        else:
+            raise ValueError("invalid branch")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_lambertw_series(u.val, self.val, flags, n, getprec())
+        return u
