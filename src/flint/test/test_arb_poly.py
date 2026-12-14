@@ -493,3 +493,32 @@ def test_arb_poly_lambertw_series() -> None:
                     assert is_close_arb(p[i], S[i])
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_arb_poly_polylog_series() -> None:
+    x = arb_poly([0, 1])
+    assert is_close((2 + x).polylog_series(0.5, 4),
+                    [0.5822405264650125, -0.06731475969639213,
+                     0.030004056951975987, -0.00992472584381036])
+    assert is_close((2 + x).polylog_series(-1, 1), [-0.8224670334241132])
+    for n in (1, 6, 20):
+        assert len((2 + x).polylog_series(0.5, n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (2 + x).polylog_series(0.5, n), ValueError)
+    # z > 1 is on the branch cut: the result is not real, so nan
+    p = (2 + x).polylog_series(2, 3)
+    assert all(not p[i].is_finite() for i in range(3))
+    # a non-real z is rejected
+    assert raises(lambda: (2 + x).polylog_series(0.3 + 0.4j, 3), TypeError)
+    old_prec = ctx.prec
+    try:
+        ctx.prec = 100
+        for n in (1, 6, 12):
+            for c0 in (2, 0.5, 0):
+                for z in (0.5, -1):
+                    p = (c0 + x).polylog_series(z, n)
+                    q = acb_poly(c0 + x).polylog_series(z, n)
+                    for i in range(n):
+                        assert is_close_arb(p[i], q[i].real)
+    finally:
+        ctx.prec = old_prec

@@ -617,3 +617,29 @@ cdef class arb_poly(flint_poly):
         u = arb_poly.__new__(arb_poly)
         arb_poly_lambertw_series(u.val, self.val, flags, n, getprec())
         return u
+
+    def polylog_series(self, z, slong n):
+        """
+        Return the power series of the polylogarithm Li_s(z) truncated to
+        length n, where ``self`` is the series for the order s and ``z``
+        is a real number.
+
+        The result is computed with :meth:`.acb_poly.polylog_series`. If
+        the result is not real, which happens for z > 1 (on the branch
+        cut), the coefficients are nan.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([2, 1])
+        >>> p = x.polylog_series(0.5, 3)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        0.58224053 -0.067314760
+        >>> ctx.default()
+        """
+        if n < 1:
+            raise ValueError("n must be positive")
+        z = arb(z)
+        w = acb_poly(self).polylog_series(z, n).coeffs()
+        if any(0 not in c.imag for c in w):
+            return arb_poly([arb.nan()] * n)
+        return arb_poly([c.real for c in w])

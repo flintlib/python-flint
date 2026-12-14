@@ -694,3 +694,25 @@ cdef class acb_poly(flint_poly):
         u = acb_poly.__new__(acb_poly)
         acb_poly_lambertw_series(u.val, self.val, (<fmpz>k).val, 0, n, getprec())
         return u
+
+    def polylog_series(self, z, slong n):
+        """
+        Return the power series of the polylogarithm Li_s(z) truncated to
+        length n, where ``self`` is the series for the order s and ``z``
+        is a number.
+
+        >>> from flint import acb_poly, ctx
+        >>> x = acb_poly([2, 1])
+        >>> p = x.polylog_series(0.5, 3)
+        >>> ctx.dps = 10
+        >>> print(p[0].real.str(8, radius=False), p[1].real.str(8, radius=False))
+        0.58224053 -0.067314760
+        >>> ctx.default()
+        """
+        cdef acb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        z = acb(z)
+        u = acb_poly.__new__(acb_poly)
+        acb_poly_polylog_series(u.val, self.val, (<acb>z).val, n, getprec())
+        return u

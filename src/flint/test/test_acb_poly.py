@@ -511,3 +511,32 @@ def test_acb_poly_lambertw_series() -> None:
             assert is_close((w * e).truncate(n), expected)
     finally:
         ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_polylog_series() -> None:
+    x = acb_poly([0, 1])
+    # Li_s(1/2) expanded around s = 2
+    assert is_close((2 + x).polylog_series(0.5, 4),
+                    [0.5822405264650125, -0.06731475969639213,
+                     0.030004056951975987, -0.00992472584381036])
+    # Li_s(-1) at s = 2 is -pi^2/12
+    assert is_close((2 + x).polylog_series(-1, 1), [-0.8224670334241132])
+    for n in (1, 6, 20):
+        assert len((2 + x).polylog_series(0.5, n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (2 + x).polylog_series(0.5, n), ValueError)
+    # Pole at s = 1, z = 1
+    p = (1 + x).polylog_series(1, 3)
+    assert all(not p[i].is_finite() for i in range(3))
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in (1, 6, 12):
+            ctx.cap, ctx.prec = n, 100
+            for c0 in (2, 0.5, 0, acb(1, 2)):
+                for z in (0.5, acb(0.3, 0.4), -1):
+                    S = acb_series.polylog(acb_series([c0, 1]), z)
+                    p = (c0 + x).polylog_series(z, n)
+                    for i in range(n):
+                        assert is_close_acb(p[i], S[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
