@@ -547,6 +547,7 @@ def test_acb_poly_real_imag() -> None:
     assert isinstance(p.real, arb_poly)
     assert isinstance(p.imag, arb_poly)
     assert [float(c) for c in p.real.coeffs()] == [1.0, 3.0, 5.0]
-    assert [float(c) for c in p.imag.coeffs()] == [2.0, -4.0, 0.0]
+    # trailing zero coefficient is trimmed
+    assert [float(c) for c in p.imag.coeffs()] == [2.0, -4.0]
     assert len(acb_poly().real) == 0
     assert len(acb_poly().imag) == 0
