@@ -254,29 +254,42 @@ def test_arb_poly_unique_fmpz_poly() -> None:
     assert q.unique_fmpz_poly() is None
 
 
+def check_series(call, series_call, c0s, prec=100, ns=(1, 6, 20)):
+    # call(c0, n) gives the poly result (or a tuple of them) for c0 + x;
+    # series_call(c0) gives the corresponding series result(s). The
+    # coefficients must agree, the length must be n, and n < 1 must raise.
+    for n in ns:
+        result = call(c0s[0], n)
+        for p in result if isinstance(result, tuple) else (result,):
+            assert len(p) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: call(c0s[0], n), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in ns:
+            ctx.cap, ctx.prec = n, prec
+            for c0 in c0s:
+                polys = call(c0, n)
+                series = series_call(c0)
+                if not isinstance(polys, tuple):
+                    polys, series = (polys,), (series,)
+                for p, s in zip(polys, series):
+                    for i in range(n):
+                        assert is_close_arb(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
+
+
 def test_arb_poly_log_series() -> None:
     x = arb_poly([0, 1])
     assert is_close((1 + x).log_series(6), [0, 1, -fmpq(1, 2), fmpq(1, 3), -fmpq(1, 4), fmpq(1, 5)])
     assert is_close((2 + x).log_series(6), [0.6931471805599453, fmpq(1, 2), -fmpq(1, 8), fmpq(1, 24), -fmpq(1, 64), fmpq(1, 160)])
     # log(1) is exactly 0, so the length-1 result is the zero polynomial
     assert len((1 + x).log_series(1)) == 0
-    for n in (1, 6, 20):
-        assert len((2 + x).log_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (1 + x).log_series(n), ValueError)
     p = x.log_series(6)
     assert len(p) == 6 and all(not p[i].is_finite() for i in range(6))
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 53
-            for c0 in (1, 2):
-                s = arb_series([c0, 1]).log()
-                p = (c0 + x).log_series(n)
-                for i in range(n):
-                    assert is_close_arb(p[i], s[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    check_series(lambda c0, n: (c0 + x).log_series(n),
+                 lambda c0: arb_series([c0, 1]).log(), (2, 1), prec=53)
 
 
 def test_arb_poly_lgamma_series() -> None:
@@ -285,91 +298,36 @@ def test_arb_poly_lgamma_series() -> None:
     p = (1 + x).lgamma_series(3)
     assert is_close_arb(p[1], -0.5772156649015329)
     assert is_close_arb(p[2], 0.8224670334241132)
-    for n in (2, 6, 20):
-        assert len((3 + x).lgamma_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (1 + x).lgamma_series(n), ValueError)
-    # pole at 0
-    p = x.lgamma_series(4)
-    assert not p[0].is_finite()
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (1, 3, 0.5):
-                s = arb_series([c0, 1]).lgamma()
-                p = (c0 + x).lgamma_series(n)
-                for i in range(n):
-                    assert is_close_arb(p[i], s[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    assert not x.lgamma_series(4)[0].is_finite()  # pole at 0
+    check_series(lambda c0, n: (c0 + x).lgamma_series(n),
+                 lambda c0: arb_series([c0, 1]).lgamma(), (3, 1, 0.5))
 
 
 def test_arb_poly_exp_series() -> None:
     x = arb_poly([0, 1])
     assert is_close(x.exp_series(5), [1, 1, fmpq(1, 2), fmpq(1, 6), fmpq(1, 24)])
-    for n in (1, 6, 20):
-        assert len((2 + x).exp_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: x.exp_series(n), ValueError)
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (0, 1, 3):
-                s = arb_series([c0, 1]).exp()
-                p = (c0 + x).exp_series(n)
-                for i in range(n):
-                    assert is_close_arb(p[i], s[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    check_series(lambda c0, n: (c0 + x).exp_series(n),
+                 lambda c0: arb_series([c0, 1]).exp(), (2, 0, 1, 3))
 
 
 def test_arb_poly_gamma_series() -> None:
     x = arb_poly([0, 1])
     assert is_close((1 + x).gamma_series(4),
                     [1, -0.5772156649015329, 0.9890559953279726, -0.9074790760808862])
-    for n in (1, 6, 20):
-        assert len((2 + x).gamma_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (1 + x).gamma_series(n), ValueError)
-    p = x.gamma_series(4)
+    p = x.gamma_series(4)  # pole at 0
     assert all(not p[i].is_finite() for i in range(4))
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (1, 2, 0.5):
-                s = arb_series([c0, 1]).gamma()
-                p = (c0 + x).gamma_series(n)
-                for i in range(n):
-                    assert is_close_arb(p[i], s[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    check_series(lambda c0, n: (c0 + x).gamma_series(n),
+                 lambda c0: arb_series([c0, 1]).gamma(), (2, 1, 0.5))
 
 
 def test_arb_poly_rgamma_series() -> None:
     x = arb_poly([0, 1])
     assert is_close((1 + x).rgamma_series(4),
                     [1, 0.5772156649015329, -0.6558780715202539, -0.04200263503409524])
-    for n in (1, 6, 20):
-        assert len((2 + x).rgamma_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (1 + x).rgamma_series(n), ValueError)
     # 1/gamma is entire with a zero at 0
-    p = x.rgamma_series(4)
-    assert is_close(p, [0, 1, 0.5772156649015329, -0.6558780715202539])
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (0, 1, 2, 0.5):
-                s = arb_series([c0, 1]).rgamma()
-                p = (c0 + x).rgamma_series(n)
-                for i in range(n):
-                    assert is_close_arb(p[i], s[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    assert is_close(x.rgamma_series(4), [0, 1, 0.5772156649015329, -0.6558780715202539])
+    check_series(lambda c0, n: (c0 + x).rgamma_series(n),
+                 lambda c0: arb_series([c0, 1]).rgamma(), (2, 0, 1, 0.5))
 
 
 def test_arb_poly_digamma_series() -> None:
@@ -377,18 +335,17 @@ def test_arb_poly_digamma_series() -> None:
     assert is_close((1 + x).digamma_series(4),
                     [-0.5772156649015329, 1.6449340668482264,
                      -1.2020569031595942, 1.0823232337111382])
+    p = x.digamma_series(4)  # pole at 0
+    assert all(not p[i].is_finite() for i in range(4))
     for n in (1, 6, 20):
         assert len((2 + x).digamma_series(n)) == n
     for n in (0, -1, -5):
         assert raises(lambda: (1 + x).digamma_series(n), ValueError)
-    # pole at 0
-    p = x.digamma_series(4)
-    assert all(not p[i].is_finite() for i in range(4))
+    # No digamma for series types: use d/dx lgamma(f) = digamma(f) * f'
     old_prec = ctx.prec
     try:
         ctx.prec = 100
         for n in (1, 6, 20):
-            # d/dx lgamma(f) = digamma(f) * f'
             for f in (1 + x, 2 + x, 0.5 + x, 1 + x + x**2):
                 d = f.lgamma_series(n + 1).derivative()
                 q = (f.digamma_series(n) * f.derivative()).truncate(n)
@@ -403,28 +360,12 @@ def test_arb_poly_sin_cos_series() -> None:
     s, c = x.sin_cos_series(6)
     assert is_close(s, [0, 1, 0, -fmpq(1, 6), 0, fmpq(1, 120)])
     assert is_close(c, [1, 0, -fmpq(1, 2), 0, fmpq(1, 24), 0])
+    check_series(lambda c0, n: (c0 + x).sin_cos_series(n),
+                 lambda c0: arb_series([c0, 1]).sin_cos(), (1, 0, 2, 0.5))
+    # sin^2 + cos^2 = 1
     for n in (1, 6, 20):
-        s, c = (1 + x).sin_cos_series(n)
-        assert len(s) == n and len(c) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: x.sin_cos_series(n), ValueError)
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 20):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (0, 1, 2, 0.5):
-                S, C = arb_series([c0, 1]).sin_cos()
-                s, c = (c0 + x).sin_cos_series(n)
-                for i in range(n):
-                    assert is_close_arb(s[i], S[i])
-                    assert is_close_arb(c[i], C[i])
-            # sin^2 + cos^2 = 1
-            f = 1 + x + x**2
-            s, c = f.sin_cos_series(n)
-            one = (s * s + c * c).truncate(n)
-            assert is_close(one, [1])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+        s, c = (1 + x + x**2).sin_cos_series(n)
+        assert is_close((s * s + c * c).truncate(n), [1])
 
 
 def test_arb_poly_zeta_series() -> None:
@@ -440,35 +381,20 @@ def test_arb_poly_zeta_series() -> None:
     assert is_close((1 + x).zeta_series(4, deflate=True),
                     [0.5772156649015329, 0.07281584548367672,
                      -0.004845181596436159, -0.0003423057367172243])
-    # Simple pole at s = 1 without deflation
-    p = (1 + x).zeta_series(4)
+    p = (1 + x).zeta_series(4)  # simple pole at s = 1 without deflation
     assert all(not p[i].is_finite() for i in range(4))
-    for n in (1, 6, 20):
-        assert len((2 + x).zeta_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (2 + x).zeta_series(n), ValueError)
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 12):
-            ctx.cap, ctx.prec = n, 100
-            for c0 in (2, 3, 0.5, -1):
-                for a in (1, 2.5):
-                    S = arb_series([c0, 1]).zeta(a)
-                    p = (c0 + x).zeta_series(n, a)
-                    for i in range(n):
-                        assert is_close_arb(p[i], S[i])
-            S = arb_series([1, 1]).zeta(deflate=True)
-            p = (1 + x).zeta_series(n, deflate=True)
-            for i in range(n):
-                assert is_close_arb(p[i], S[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    for a in (1, 2.5):
+        check_series(lambda c0, n, a=a: (c0 + x).zeta_series(n, a),
+                     lambda c0, a=a: arb_series([c0, 1]).zeta(a),
+                     (2, 3, 0.5, -1), ns=(1, 6, 12))
+    check_series(lambda c0, n: (c0 + x).zeta_series(n, deflate=True),
+                 lambda c0: arb_series([c0, 1]).zeta(deflate=True),
+                 (1,), ns=(1, 6, 12))
 
 
 def test_arb_poly_lambertw_series() -> None:
     x = arb_poly([0, 1])
-    assert is_close(x.lambertw_series(5),
-                    [0, 1, -1, fmpq(3, 2), -fmpq(8, 3)])
+    assert is_close(x.lambertw_series(5), [0, 1, -1, fmpq(3, 2), -fmpq(8, 3)])
     assert is_close((1 + x).lambertw_series(4),
                     [0.5671432904097838, 0.3618962566348892,
                      -0.10727032314107185, 0.04561142071360023])
@@ -476,23 +402,14 @@ def test_arb_poly_lambertw_series() -> None:
     assert is_close((-0.2 + x).lambertw_series(3, -1),
                     [-2.5426413577735263, -8.241194056417904,
                      -11.945331481350212])
-    for n in (1, 6, 20):
-        assert len((1 + x).lambertw_series(n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (1 + x).lambertw_series(n), ValueError)
     for k in (1, -2, 2):
         assert raises(lambda: (1 + x).lambertw_series(3, k), ValueError)
-    old_cap, old_prec = ctx.cap, ctx.prec
-    try:
-        for n in (1, 6, 12):
-            ctx.cap, ctx.prec = n, 100
-            for c0, k in ((0.5, 0), (1, 0), (2, 0), (-0.2, 0), (-0.2, -1)):
-                S = arb_series([c0, 1]).lambertw(k)
-                p = (c0 + x).lambertw_series(n, k)
-                for i in range(n):
-                    assert is_close_arb(p[i], S[i])
-    finally:
-        ctx.cap, ctx.prec = old_cap, old_prec
+    check_series(lambda c0, n: (c0 + x).lambertw_series(n),
+                 lambda c0: arb_series([c0, 1]).lambertw(0),
+                 (1, 0.5, 2, -0.2), ns=(1, 6, 12))
+    check_series(lambda c0, n: (c0 + x).lambertw_series(n, -1),
+                 lambda c0: arb_series([c0, 1]).lambertw(-1),
+                 (-0.2,), ns=(1, 6, 12))
 
 
 def test_arb_poly_polylog_series() -> None:
@@ -501,24 +418,13 @@ def test_arb_poly_polylog_series() -> None:
                     [0.5822405264650125, -0.06731475969639213,
                      0.030004056951975987, -0.00992472584381036])
     assert is_close((2 + x).polylog_series(-1, 1), [-0.8224670334241132])
-    for n in (1, 6, 20):
-        assert len((2 + x).polylog_series(0.5, n)) == n
-    for n in (0, -1, -5):
-        assert raises(lambda: (2 + x).polylog_series(0.5, n), ValueError)
     # z > 1 is on the branch cut: the result is not real, so nan
     p = (2 + x).polylog_series(2, 3)
     assert all(not p[i].is_finite() for i in range(3))
     # a non-real z is rejected
     assert raises(lambda: (2 + x).polylog_series(0.3 + 0.4j, 3), TypeError)
-    old_prec = ctx.prec
-    try:
-        ctx.prec = 100
-        for n in (1, 6, 12):
-            for c0 in (2, 0.5, 0):
-                for z in (0.5, -1):
-                    p = (c0 + x).polylog_series(z, n)
-                    q = acb_poly(c0 + x).polylog_series(z, n)
-                    for i in range(n):
-                        assert is_close_arb(p[i], q[i].real)
-    finally:
-        ctx.prec = old_prec
+    # Compare against acb_poly, taking real parts
+    for z in (0.5, -1):
+        check_series(lambda c0, n, z=z: (c0 + x).polylog_series(z, n),
+                     lambda c0, z=z: acb_poly(c0 + x).polylog_series(z, 12).real,
+                     (2, 0.5, 0), ns=(1, 6, 12))
