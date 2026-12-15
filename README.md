@@ -172,10 +172,16 @@ Contributors (0.10.0):
 - Ilia Gradina (IG)
 - Uri K.H. (UKH)
 - Evgeny Zaprudnov (EZ)
+- Serafin Soria Camacho (SSC)
 - Kainã (K)
 
 Changes (0.10.0):
 
+- [gh-465](https://github.com/flintlib/python-flint/pull/465),
+  Add `_series` methods (`log_series`, `lgamma_series`, `exp_series`,
+  `gamma_series`, `rgamma_series`, `digamma_series`, `sin_cos_series`,
+  `zeta_series`, `lambertw_series` and `polylog_series`) to `acb_poly`
+  and `arb_poly`, and `real` and `imag` properties to `acb_poly`. (SSC)
 - [gh-457](https://github.com/flintlib/python-flint/pull/457),
   `fmpz_mod_ctx` no longer tests the modulus for primality when the
   context is created. The test now runs the first time `is_prime()` is
