@@ -591,7 +591,7 @@ cdef class arb_poly(flint_poly):
         arb_poly_zeta_series(u.val, self.val, (<arb>a).val, deflate, n, getprec())
         return u
 
-    def lambertw_series(self, slong n, int branch=0):
+    def lambertw_series(self, slong n, branch=0):
         """
         Return the power series of the Lambert W function W_k(self)
         truncated to length n. The branch k must be 0 or -1.
@@ -608,6 +608,8 @@ cdef class arb_poly(flint_poly):
         cdef int flags
         if n < 1:
             raise ValueError("n must be positive")
+        if not isinstance(branch, int):
+            raise TypeError("branch must be an integer")
         if branch == 0:
             flags = 0
         elif branch == -1:

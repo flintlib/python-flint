@@ -404,6 +404,7 @@ def test_arb_poly_lambertw_series() -> None:
                      -11.945331481350212])
     for k in (1, -2, 2):
         assert raises(lambda: (1 + x).lambertw_series(3, k), ValueError)
+    assert raises(lambda: (1 + x).lambertw_series(3, 0.5), TypeError)
     check_series(lambda c0, n: (c0 + x).lambertw_series(n),
                  lambda c0: arb_series([c0, 1]).lambertw(0),
                  (1, 0.5, 2, -0.2), ns=(1, 6, 12))
