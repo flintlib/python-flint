@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flint import acb, acb_poly, arb, arb_poly, fmpq, fmpq_poly, fmpz, fmpz_poly
+from flint import acb_series, ctx, acb, acb_poly, arb, arb_poly, fmpq, fmpq_poly, fmpz, fmpz_poly
 from flint.test.helpers import is_close_acb, is_close_acb_poly as is_close, is_close_arb, raises
 
 
@@ -267,3 +267,188 @@ def test_acb_poly_root_bound() -> None:
     b = p.root_bound()
     assert is_close_arb(b, 1.4142135623730951, tol=1e-7, rel_tol=1e-7)
     assert (b >= 1) is True
+
+
+def check_series(call, series_call, c0s, is_close_coeff, prec=100, ns=(1, 6, 20)):
+    # call(c0, n) gives the poly result (or a tuple of them) for c0 + x;
+    # series_call(c0) gives the corresponding series result(s). The
+    # coefficients must agree, the length must be n, and n < 1 must raise.
+    for n in ns:
+        result = call(c0s[0], n)
+        for p in result if isinstance(result, tuple) else (result,):
+            assert len(p) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: call(c0s[0], n), ValueError)
+    old_cap, old_prec = ctx.cap, ctx.prec
+    try:
+        for n in ns:
+            ctx.cap, ctx.prec = n, prec
+            for c0 in c0s:
+                polys = call(c0, n)
+                series = series_call(c0)
+                if not isinstance(polys, tuple):
+                    polys, series = (polys,), (series,)
+                for p, s in zip(polys, series):
+                    for i in range(n):
+                        assert is_close_coeff(p[i], s[i])
+    finally:
+        ctx.cap, ctx.prec = old_cap, old_prec
+
+
+def test_acb_poly_log_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((1 + x).log_series(6), [0, 1, -fmpq(1, 2), fmpq(1, 3), -fmpq(1, 4), fmpq(1, 5)])
+    assert is_close((2 + x).log_series(6), [0.6931471805599453, fmpq(1, 2), -fmpq(1, 8), fmpq(1, 24), -fmpq(1, 64), fmpq(1, 160)])
+    # log(1) is exactly 0, so the length-1 result is the zero polynomial
+    assert len((1 + x).log_series(1)) == 0
+    p = x.log_series(6)
+    assert len(p) == 6 and all(not p[i].is_finite() for i in range(6))
+    check_series(lambda c0, n: (c0 + x).log_series(n),
+                 lambda c0: acb_series([c0, 1]).log(), (2, 1), is_close_acb, prec=53)
+
+
+def test_acb_poly_lgamma_series() -> None:
+    x = acb_poly([0, 1])
+    # lgamma(1 + x) = -euler*x + zeta(2)*x^2/2 - ...
+    p = (1 + x).lgamma_series(3)
+    assert is_close_acb(p[1], -0.5772156649015329)
+    assert is_close_acb(p[2], 0.8224670334241132)
+    assert not x.lgamma_series(4)[0].is_finite()  # pole at 0
+    check_series(lambda c0, n: (c0 + x).lgamma_series(n),
+                 lambda c0: acb_series([c0, 1]).lgamma(), (3, 1, 0.5), is_close_acb)
+
+
+def test_acb_poly_exp_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close(x.exp_series(5), [1, 1, fmpq(1, 2), fmpq(1, 6), fmpq(1, 24)])
+    check_series(lambda c0, n: (c0 + x).exp_series(n),
+                 lambda c0: acb_series([c0, 1]).exp(), (2, 0, 1, 3), is_close_acb)
+
+
+def test_acb_poly_gamma_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((1 + x).gamma_series(4),
+                    [1, -0.5772156649015329, 0.9890559953279726, -0.9074790760808862])
+    p = x.gamma_series(4)  # pole at 0
+    assert all(not p[i].is_finite() for i in range(4))
+    check_series(lambda c0, n: (c0 + x).gamma_series(n),
+                 lambda c0: acb_series([c0, 1]).gamma(), (2, 1, 0.5), is_close_acb)
+
+
+def test_acb_poly_rgamma_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((1 + x).rgamma_series(4),
+                    [1, 0.5772156649015329, -0.6558780715202539, -0.04200263503409524])
+    # 1/gamma is entire with a zero at 0
+    assert is_close(x.rgamma_series(4), [0, 1, 0.5772156649015329, -0.6558780715202539])
+    check_series(lambda c0, n: (c0 + x).rgamma_series(n),
+                 lambda c0: acb_series([c0, 1]).rgamma(), (2, 0, 1, 0.5), is_close_acb)
+
+
+def test_acb_poly_digamma_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((1 + x).digamma_series(4),
+                    [-0.5772156649015329, 1.6449340668482264,
+                     -1.2020569031595942, 1.0823232337111382])
+    p = x.digamma_series(4)  # pole at 0
+    assert all(not p[i].is_finite() for i in range(4))
+    for n in (1, 6, 20):
+        assert len((2 + x).digamma_series(n)) == n
+    for n in (0, -1, -5):
+        assert raises(lambda: (1 + x).digamma_series(n), ValueError)
+    # No digamma for series types: use d/dx lgamma(f) = digamma(f) * f'
+    old_prec = ctx.prec
+    try:
+        ctx.prec = 100
+        for n in (1, 6, 20):
+            for f in (1 + x, 2 + x, 0.5 + x, 1 + x + x**2):
+                d = f.lgamma_series(n + 1).derivative()
+                q = (f.digamma_series(n) * f.derivative()).truncate(n)
+                for i in range(n):
+                    assert is_close_acb(q[i], d[i])
+    finally:
+        ctx.prec = old_prec
+
+
+def test_acb_poly_sin_cos_series() -> None:
+    x = acb_poly([0, 1])
+    s, c = x.sin_cos_series(6)
+    assert is_close(s, [0, 1, 0, -fmpq(1, 6), 0, fmpq(1, 120)])
+    assert is_close(c, [1, 0, -fmpq(1, 2), 0, fmpq(1, 24), 0])
+    check_series(lambda c0, n: (c0 + x).sin_cos_series(n),
+                 lambda c0: acb_series([c0, 1]).sin_cos(), (1, 0, 2, 0.5), is_close_acb)
+    # sin^2 + cos^2 = 1
+    for n in (1, 6, 20):
+        s, c = (1 + x + x**2).sin_cos_series(n)
+        assert is_close((s * s + c * c).truncate(n), [1])
+
+
+def test_acb_poly_zeta_series() -> None:
+    x = acb_poly([0, 1])
+    assert is_close((2 + x).zeta_series(4),
+                    [1.6449340668482264, -0.9375482543158437,
+                     0.9946401171494505, -1.0000243004738408])
+    # Hurwitz zeta: zeta(s, 2) = zeta(s) - 1
+    assert is_close((2 + x).zeta_series(4, a=2),
+                    [0.6449340668482264, -0.9375482543158437,
+                     0.9946401171494505, -1.0000243004738408])
+    # Deflated zeta around s = 1: coefficients (-1)^k gamma_k / k!
+    assert is_close((1 + x).zeta_series(4, deflate=True),
+                    [0.5772156649015329, 0.07281584548367672,
+                     -0.004845181596436159, -0.0003423057367172243])
+    p = (1 + x).zeta_series(4)  # simple pole at s = 1 without deflation
+    assert all(not p[i].is_finite() for i in range(4))
+    c0s = (2, 3, 0.5, -1, acb(0.5, 14.134725141734693))
+    for a in (1, 2.5):
+        check_series(lambda c0, n, a=a: (c0 + x).zeta_series(n, a),
+                     lambda c0, a=a: acb_series([c0, 1]).zeta(a),
+                     c0s, is_close_acb, ns=(1, 6, 12))
+    check_series(lambda c0, n: (c0 + x).zeta_series(n, deflate=True),
+                 lambda c0: acb_series([c0, 1]).zeta(deflate=True),
+                 (1,), is_close_acb, ns=(1, 6, 12))
+
+
+def test_acb_poly_lambertw_series() -> None:
+    x = acb_poly([0, 1])
+    # W(x) = x - x^2 + 3/2 x^3 - 8/3 x^4 + 125/24 x^5 - ...
+    assert is_close(x.lambertw_series(5), [0, 1, -1, fmpq(3, 2), -fmpq(8, 3)])
+    assert is_close((1 + x).lambertw_series(4),
+                    [0.5671432904097838, 0.3618962566348892,
+                     -0.10727032314107185, 0.04561142071360023])
+    assert raises(lambda: (1 + x).lambertw_series(3, 1.5), TypeError)
+    for k in (0, 1, -1, 2):
+        check_series(lambda c0, n, k=k: (c0 + x).lambertw_series(n, k),
+                     lambda c0, k=k: acb_series([c0, 1]).lambertw(k),
+                     (1, 0.5, 2, acb(1, 2)), is_close_acb, ns=(1, 6, 12))
+    # W(z) exp(W(z)) = z
+    for n in (1, 6, 12):
+        w = (1 + x + x**2).lambertw_series(n)
+        expected = [1, 1, 1][:n] + [0] * max(n - 3, 0)
+        assert is_close((w * w.exp_series(n)).truncate(n), expected)
+
+
+def test_acb_poly_polylog_series() -> None:
+    x = acb_poly([0, 1])
+    # Li_s(1/2) expanded around s = 2
+    assert is_close((2 + x).polylog_series(0.5, 4),
+                    [0.5822405264650125, -0.06731475969639213,
+                     0.030004056951975987, -0.00992472584381036])
+    # Li_s(-1) at s = 2 is -pi^2/12
+    assert is_close((2 + x).polylog_series(-1, 1), [-0.8224670334241132])
+    p = (1 + x).polylog_series(1, 3)  # pole at s = 1, z = 1
+    assert all(not p[i].is_finite() for i in range(3))
+    for z in (0.5, acb(0.3, 0.4), -1):
+        check_series(lambda c0, n, z=z: (c0 + x).polylog_series(z, n),
+                     lambda c0, z=z: acb_series.polylog(acb_series([c0, 1]), z),
+                     (2, 0.5, 0, acb(1, 2)), is_close_acb, ns=(1, 6, 12))
+
+
+def test_acb_poly_real_imag() -> None:
+    p = acb_poly([1 + 2j, 3 - 4j, 5])
+    assert isinstance(p.real, arb_poly)
+    assert isinstance(p.imag, arb_poly)
+    assert [float(c) for c in p.real.coeffs()] == [1.0, 3.0, 5.0]
+    # trailing zero coefficient is trimmed
+    assert [float(c) for c in p.imag.coeffs()] == [2.0, -4.0]
+    assert len(acb_poly().real) == 0
+    assert len(acb_poly().imag) == 0
