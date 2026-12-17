@@ -14,6 +14,7 @@ from flint.flintlib.functions.partitions cimport *
 
 from flint.utils.flint_exceptions import DomainError
 import sys
+import operator
 
 is_big_endian = int(sys.byteorder == "big")
 
@@ -75,6 +76,35 @@ cdef any_as_fmpz(obj):
     else:
         return NotImplemented
 
+cdef dict PREFIX_BASE = {"b": 2, "o": 8, "x": 16}
+
+cdef tuple remove_prefix(str s, int base):
+    """
+    Return ``(digits, base)`` to pass to fmpz_set_str for ``fmpz(s, base)``,
+    handling the 0b/0o/0x prefixes like ``int(s, base)`` does.
+
+    Base 0 must not be passed to fmpz_set_str: GMP's base 0 reads "017" as
+    octal and "0x" as 0, and does not know "0o"
+    """
+    t = s.strip()
+    sign = ""
+    if t[:1] == "-":
+        sign = "-"
+        t = t[1:].lstrip()
+    if t[:1] == "0":
+        prefix_base = PREFIX_BASE.get(t[1:2].lower(), 0)
+        # a prefix is allowed with base 0 or with its own base
+        if prefix_base != 0 and base in (0, prefix_base):
+            if t[2:] == "":
+                raise ValueError("invalid literal for fmpz() with base %d: %r" % (base, s))
+            return sign + t[2:], prefix_base
+        if base == 0:
+            # with base 0, a leading zero is only allowed for zero itself
+            if t.strip("0") != "":
+                raise ValueError("invalid literal for fmpz() with base %d: %r" % (base, s))
+            return "0", 10
+    return s, (10 if base == 0 else base)
+
 cdef class fmpz(flint_scalar):
     """
     The *fmpz* type represents an arbitrary-size integer.
@@ -82,6 +112,24 @@ cdef class fmpz(flint_scalar):
         >>> fmpz(3) ** 25
         847288609443
 
+    A *base* argument can be provided to interpret the string input in a given base.
+    If no argument is provided, base 10 is used.
+
+        >>> fmpz(3) == fmpz("3", 10)
+        True
+        >>> fmpz("f", 16)
+        15
+
+    Base 0 takes the base from the prefix (``0b``, ``0o``
+    or ``0x``), and an explicit base accepts its own prefix.
+
+        >>> fmpz("0xf", 0)
+        15
+        >>> fmpz("0o17", 8)
+        15
+
+    Unlike :func:`int`, a leading ``+``, underscores and non-ASCII digits are
+    not accepted, and whitespace inside the number is ignored.
     """
 
     def __cinit__(self):
@@ -90,21 +138,27 @@ cdef class fmpz(flint_scalar):
     def __dealloc__(self):
         fmpz_clear(self.val)
 
-    def __init__(self, *args):
-        if not args:
+    def __init__(self, val = 0, /, base = None):
+        if typecheck(val, str):
+            if base is None:
+                base = 10
+            base = operator.index(base)
+            if not 2 <= base <= 36 and not base == 0:
+                raise ValueError("fmpz() base must be >= 2 and <= 36, or 0")
+            digits, b = remove_prefix(val, base)
+            if fmpz_set_str(self.val, chars_from_str(digits), b) != 0:
+                raise ValueError("invalid literal for fmpz() with base %d: %r"
+                                 % (10 if base is None else base, val))
             return
-        elif len(args) != 1:
-            raise TypeError("fmpz takes zero or one arguments.")
-        val = args[0]
+        if base is not None:
+            raise TypeError("fmpz() can't convert non-string with explicit base")
         if typecheck(val, fmpz):
             fmpz_set(self.val, (<fmpz>val).val)
+        elif PyLong_Check(val):
+            fmpz_init(self.val)
+            fmpz_set_pylong(self.val, val)
         else:
-            if fmpz_set_any_ref(self.val, val) == FMPZ_UNKNOWN:  # XXX
-                if typecheck(val, str):
-                    if fmpz_set_str(self.val, chars_from_str(val), 10) != 0:
-                        raise ValueError("invalid string for fmpz")
-                    return
-                raise TypeError("cannot create fmpz from type %s" % type(val))
+            raise TypeError("cannot create fmpz from type %s" % type(val))
 
     @property
     def numerator(self):
