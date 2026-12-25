@@ -12,6 +12,7 @@ from flint.flintlib.functions.nmod cimport nmod_init
 from flint.flintlib.functions.nmod_poly cimport *
 from flint.flintlib.functions.nmod_poly_factor cimport *
 from flint.flintlib.functions.fmpz_poly cimport fmpz_poly_get_nmod_poly
+from flint.flintlib.functions.ulong_extras cimport n_is_prime
 
 from flint.utils.flint_exceptions import DomainError
 
@@ -873,7 +874,7 @@ cdef class nmod_poly(flint_poly):
         Factors self into irreducible factors, returning a tuple
         (c, factors) where c is the leading coefficient and
         factors is a list of (poly, exp) pairs with all polynomials
-        monic.
+        monic. Requires that the modulus is prime.
 
             >>> nmod_poly(list(range(10)), 3).factor()
             (2, [(x, 1), (x + 2, 7)])
@@ -901,7 +902,7 @@ cdef class nmod_poly(flint_poly):
         """
         Factors *self* into square-free polynomials. Returns (*c*, *factors*)
         where *c* is the leading coefficient and *factors* is a list of
-        (*poly*, *exp*).
+        (*poly*, *exp*). Requires that the modulus is prime.
 
             >>> x = nmod_poly([0, 1], 7)
             >>> p = x**2 * (x/2 - 1)**2 * (x + 1)**3
@@ -915,10 +916,28 @@ cdef class nmod_poly(flint_poly):
         """
         return self._factor('squarefree')
 
+    def roots(self):
+        """
+        Computes the roots of the polynomial in the base ring. Returns a list
+        of all pairs (*v*, *m*) where *v* is the root and *m* is the
+        multiplicity of the root. Requires that the modulus is prime.
+
+            >>> nmod_poly([10, 7, 1], 11).roots()
+            [(9, 1), (6, 1)]
+
+        """
+        if not n_is_prime(self.val.mod.n):
+            raise NotImplementedError("roots algorithm assumes that the modulus is prime")
+        return super().roots()
+
     def _factor(self, factor_type):
         cdef nmod_poly_factor_t fac
         cdef mp_limb_t lead
         cdef int i
+
+        # FLINT aborts the process for many inputs if the modulus is composite
+        if not n_is_prime(self.val.mod.n):
+            raise DomainError("factor algorithm assumes that the modulus is prime")
 
         nmod_poly_factor_init(fac)
 
