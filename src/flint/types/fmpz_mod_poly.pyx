@@ -1903,8 +1903,11 @@ cdef class fmpz_mod_poly(flint_poly):
 
     def roots(self, multiplicities=True):
         r"""
-        Return the roots of a nonzero polynomial in the finite field
+        Return the roots of the polynomial in the finite field
         :math:`\mathbb{Z}/N\mathbb{Z}`, where the modulus `N` must be prime.
+
+        Raises :class:`ValueError` for the zero polynomial, since every element
+        of the field is a root.
 
             >>> R = fmpz_mod_poly_ctx(163)
             >>> x = R.gen()
@@ -1915,6 +1918,10 @@ cdef class fmpz_mod_poly(flint_poly):
             [fmpz_mod(1, 163), fmpz_mod(2, 163), fmpz_mod(3, 163)]
             >>> (x**2).roots()
             [(fmpz_mod(0, 163), 2)]
+            >>> R(0).roots()
+            Traceback (most recent call last):
+              ...
+            ValueError: cannot find the roots of the zero polynomial
         """
         cdef fmpz_mod_poly_factor_t fac
         cdef int i, with_multiplicity
@@ -1925,6 +1932,9 @@ cdef class fmpz_mod_poly(flint_poly):
 
         if not self.ctx.is_prime():
             raise NotImplementedError("factor algorithm assumes that the modulus is prime")
+
+        if self.is_zero():
+            raise ValueError("cannot find the roots of the zero polynomial")
 
         fmpz_mod_poly_factor_init(fac, self.ctx.mod.val)
         fmpz_mod_poly_roots(fac, self.val, with_multiplicity, self.ctx.mod.val)
