@@ -14,6 +14,7 @@ from flint.flintlib.functions.nmod_poly_factor cimport *
 from flint.flintlib.functions.fmpz_poly cimport fmpz_poly_get_nmod_poly
 
 from flint.utils.flint_exceptions import DomainError
+from flint.flintlib.functions.ulong_extras cimport n_gcd, n_is_prime
 
 
 cdef any_as_nmod_poly(obj, nmod_t mod):
@@ -47,6 +48,15 @@ cdef nmod_poly_set_list(nmod_poly_t poly, list val):
             nmod_poly_set_coeff_ui(poly, i, v)
         else:
             raise TypeError("unsupported coefficient in list")
+
+
+# FLINT aborts the process if it needs to invert a non-unit modulo n so we must
+# check for that before calling into FLINT.
+cdef bint nmod_poly_lead_is_unit(nmod_poly_t poly):
+    cdef slong d = nmod_poly_degree(poly)
+    if d < 0:
+        return False
+    return n_gcd(nmod_poly_get_coeff_ui(poly, d), nmod_poly_modulus(poly)) == 1
 
 
 @cython.final
@@ -346,8 +356,8 @@ cdef class nmod_poly(flint_poly):
 
     def inverse_series_trunc(self, slong n):
         """
-        Returns the inverse of ``self`` modulo `x^n`. Assumes the leading
-        coefficient of the polynomial is invertible.
+        Returns the inverse of ``self`` modulo `x^n`. The constant
+        coefficient of the polynomial must be invertible.
 
             >>> f = nmod_poly([123, 129, 63, 14, 51, 76, 133], 163)
             >>> f.inverse_series_trunc(3)
@@ -362,6 +372,9 @@ cdef class nmod_poly(flint_poly):
 
         if self.is_zero():
             raise ValueError("cannot invert the zero element")
+
+        if n_gcd(nmod_poly_get_coeff_ui(self.val, 0), self.val.mod.n) != 1:
+            raise ValueError("constant coefficient is not invertible")
 
         cdef nmod_poly res
         res = nmod_poly.__new__(nmod_poly)
@@ -398,7 +411,8 @@ cdef class nmod_poly(flint_poly):
 
         To be precise about the order of composition, given ``self``, and ``other``
         and ``modulus`` by `f(x)`, `g(x)` and `h(x)`, returns `f(g(x)) \mod h(x)`.
-        We require that `h(x)` is non-zero.
+        We require that `h(x)` is non-zero and that its leading coefficient is
+        a unit modulo `N`.
 
             >>> f = nmod_poly([1,2,3,4,5], 163)
             >>> g = nmod_poly([3,2,1], 163)
@@ -419,6 +433,9 @@ cdef class nmod_poly(flint_poly):
 
         if h.is_zero():
             raise ZeroDivisionError("cannot reduce modulo zero")
+
+        if not nmod_poly_lead_is_unit((<nmod_poly>h).val):
+            raise DomainError(f"The leading term of {h} must be a unit modulo N")
 
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
@@ -446,6 +463,23 @@ cdef class nmod_poly(flint_poly):
         return res
 
     def integral(self):
+        """
+        The formal integral of this polynomial with constant term zero.
+
+        Each of `1, 2, ..., d + 1` must be invertible modulo `N` where `d` is
+        the degree of the polynomial.
+
+            >>> nmod_poly([1, 2, 3], 163).integral()
+            x^3 + x^2 + x
+
+        """
+        cdef ulong k
+        for k in range(2, nmod_poly_length(self.val) + 1):
+            if n_gcd(k, self.val.mod.n) != 1:
+                raise ZeroDivisionError(
+                    f"cannot integrate: {k} is not invertible modulo {self.val.mod.n}"
+                )
+
         cdef nmod_poly res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
         nmod_poly_integral(res.val, self.val)
@@ -541,6 +575,8 @@ cdef class nmod_poly(flint_poly):
             raise ValueError("cannot divide nmod_polys with different moduli")
         if nmod_poly_is_zero((<nmod_poly>t).val):
             raise ZeroDivisionError("polynomial division by zero")
+        if not nmod_poly_lead_is_unit((<nmod_poly>t).val):
+            raise DomainError(f"The leading term of {t} must be a unit modulo N")
         r = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(r.val, (<nmod_poly>t).val.mod.n, (<nmod_poly>t).val.mod.ninv)
         nmod_poly_div(r.val, (<nmod_poly>s).val, (<nmod_poly>t).val)
@@ -564,6 +600,8 @@ cdef class nmod_poly(flint_poly):
             raise ValueError("cannot divide nmod_polys with different moduli")
         if nmod_poly_is_zero((<nmod_poly>t).val):
             raise ZeroDivisionError("polynomial division by zero")
+        if not nmod_poly_lead_is_unit((<nmod_poly>t).val):
+            raise DomainError(f"The leading term of {t} must be a unit modulo N")
         P = nmod_poly.__new__(nmod_poly)
         Q = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(P.val, (<nmod_poly>t).val.mod.n, (<nmod_poly>t).val.mod.ninv)
@@ -687,6 +725,12 @@ cdef class nmod_poly(flint_poly):
         if modulus is NotImplemented:
             raise TypeError("cannot convert input to nmod_poly")
 
+        if modulus.is_zero():
+            raise ZeroDivisionError("cannot reduce modulo zero")
+
+        if not nmod_poly_lead_is_unit((<nmod_poly>modulus).val):
+            raise DomainError(f"The leading term of {modulus} must be a unit modulo N")
+
         # Output polynomial
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
@@ -796,6 +840,7 @@ cdef class nmod_poly(flint_poly):
     def gcd(self, other):
         """
         Returns the monic greatest common divisor of self and other.
+        Requires that the modulus is prime.
 
             >>> A = nmod_poly([1,2,3,4], 7); B = nmod_poly([4,1,5], 7)
             >>> (A * B).gcd(B) * 5
@@ -808,6 +853,8 @@ cdef class nmod_poly(flint_poly):
             raise TypeError("cannot convert input to nmod_poly")
         if self.val.mod.n != (<nmod_poly>other).val.mod.n:
             raise ValueError("moduli must be the same")
+        if not n_is_prime(self.val.mod.n):
+            raise DomainError("gcd algorithm assumes that the modulus is prime")
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
         nmod_poly_gcd(res.val, self.val, (<nmod_poly>other).val)
@@ -815,7 +862,8 @@ cdef class nmod_poly(flint_poly):
 
     def discriminant(self):
         """
-        Return the discriminant of ``self``.
+        Return the discriminant of ``self``. Requires that the modulus is
+        prime.
 
             >>> f = nmod_poly([1, 2, 3, 4, 5, 6], 65537)
             >>> f.discriminant()
@@ -825,6 +873,8 @@ cdef class nmod_poly(flint_poly):
             44859
 
         """
+        if not n_is_prime(self.val.mod.n):
+            raise NotImplementedError("discriminant algorithm assumes that the modulus is prime")
         cdef nmod res = nmod(0, self.modulus())
         res.val = nmod_poly_discriminant(self.val)
         return res
@@ -859,6 +909,8 @@ cdef class nmod_poly(flint_poly):
         other = any_as_nmod_poly(other, (<nmod_poly>self).val.mod)
         if other is NotImplemented:
             raise TypeError("cannot convert input to fmpq_poly")
+        if not n_is_prime(self.val.mod.n):
+            raise DomainError("xgcd algorithm assumes that the modulus is prime")
         res1 = nmod_poly.__new__(nmod_poly)
         res2 = nmod_poly.__new__(nmod_poly)
         res3 = nmod_poly.__new__(nmod_poly)
@@ -954,7 +1006,16 @@ cdef class nmod_poly(flint_poly):
         return c, res
 
     def sqrt(nmod_poly self):
-        """Return exact square root or ``None``. """
+        """
+        Return the exact square root of this polynomial or raise
+        ``DomainError``. Requires that the modulus is prime.
+
+            >>> nmod_poly([1, 2, 1], 11).sqrt()
+            x + 1
+
+        """
+        if not n_is_prime(self.val.mod.n):
+            raise DomainError("sqrt algorithm assumes that the modulus is prime")
         cdef nmod_poly res
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
