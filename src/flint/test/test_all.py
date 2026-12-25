@@ -2529,6 +2529,10 @@ def test_fmpz_mod_poly():
         assert raises(lambda: R_test([0,0,1]).real_roots(), DomainError)
         assert raises(lambda: R_test([0,0,1]).complex_roots(), DomainError)
 
+        # every element is a root of the zero polynomial
+        assert raises(lambda: R_test(0).roots(), ValueError)
+        assert raises(lambda: R_test(0).roots(multiplicities=False), ValueError)
+
         # composite moduli not supported
         assert raises(lambda: R_cmp([0,0,1]).factor(), DomainError)
         assert raises(lambda: R_cmp([0,0,1]).factor_squarefree(), DomainError)
