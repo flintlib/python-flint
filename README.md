@@ -176,6 +176,10 @@ Contributors (0.10.0):
 
 Changes (0.10.0):
 
+- [gh-472](https://github.com/flintlib/python-flint/pull/472),
+  `nmod_poly` division, `gcd`, `xgcd`, `sqrt`, `discriminant`, `integral`
+  and related methods now raise an exception instead of possibly aborting
+  the process when the modulus is composite.
 - [gh-457](https://github.com/flintlib/python-flint/pull/457),
   `fmpz_mod_ctx` no longer tests the modulus for primality when the
   context is created. The test now runs the first time `is_prime()` is
