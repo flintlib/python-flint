@@ -1556,6 +1556,15 @@ def test_nmod_poly():
     assert raises(lambda: P([1, 2, 3], 11).real_roots(), DomainError)
     assert raises(lambda: P([1, 2, 3], 11).complex_roots(), DomainError)
 
+    # Composite moduli: FLINT can abort the process so these must raise
+    for coeffs, m in [([14, 0, 1], 15), ([0, 0, 1], 16), ([], 15), ([1], 15)]:
+        p4 = P(coeffs, m)
+        assert raises(lambda: p4.roots(), NotImplementedError)
+        assert raises(lambda: p4.factor(), DomainError)
+        assert raises(lambda: p4.factor('berlekamp'), DomainError)
+        assert raises(lambda: p4.factor('cantor-zassenhaus'), DomainError)
+        assert raises(lambda: p4.factor_squarefree(), DomainError)
+
 
 def test_nmod_mat():
     M = flint.nmod_mat
@@ -3236,10 +3245,13 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
 
     if not composite_characteristic:
         assert P([1, 2, 1]).factor() == (S(1), [(P([1, 1]), 2)])
-    elif nmod_poly_will_crash:
-        pass
     else:
         assert raises(lambda: P([1, 2, 1]).factor(), DomainError)
+        assert raises(lambda: P([0, 0, 1]).factor(), DomainError)
+        assert raises(lambda: P([1, 2, 1]).factor_squarefree(), DomainError)
+        assert raises(lambda: P([0, 0, 1]).factor_squarefree(), DomainError)
+        assert raises(lambda: P([1, 2, 1]).roots(), NotImplementedError)
+        assert raises(lambda: P([0, 0, 1]).roots(), NotImplementedError)
 
     if not composite_characteristic:
         assert P([1, 2, 1]).sqrt() == P([1, 1])
