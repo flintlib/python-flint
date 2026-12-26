@@ -450,6 +450,9 @@ cdef class nmod_poly(flint_poly):
         if h is NotImplemented:
             raise TypeError(f"cannot convert modulus = {modulus} to nmod_poly")
 
+        if not (self.val.mod.n == (<nmod_poly>g).val.mod.n == (<nmod_poly>h).val.mod.n):
+            raise ValueError("moduli must be the same")
+
         if h.is_zero():
             raise ZeroDivisionError("cannot reduce modulo zero")
 
@@ -746,6 +749,9 @@ cdef class nmod_poly(flint_poly):
         if modulus is NotImplemented:
             raise TypeError("cannot convert input to nmod_poly")
 
+        if self.val.mod.n != (<nmod_poly>modulus).val.mod.n:
+            raise ValueError("moduli must be the same")
+
         if modulus.is_zero():
             raise ZeroDivisionError("cannot reduce modulo zero")
 
@@ -773,6 +779,8 @@ cdef class nmod_poly(flint_poly):
             mod_rev_inv = any_as_nmod_poly(mod_rev_inv, (<nmod_poly>self).val.mod)
             if mod_rev_inv is NotImplemented:
                 raise TypeError(f"Cannot interpret {mod_rev_inv} as a polynomial")
+            if self.val.mod.n != (<nmod_poly>mod_rev_inv).val.mod.n:
+                raise ValueError("moduli must be the same")
         else:
             mod_rev_inv = modulus.reverse().inverse_series_trunc(modulus.length())
 
@@ -930,6 +938,8 @@ cdef class nmod_poly(flint_poly):
         other = any_as_nmod_poly(other, (<nmod_poly>self).val.mod)
         if other is NotImplemented:
             raise TypeError("cannot convert input to fmpq_poly")
+        if self.val.mod.n != (<nmod_poly>other).val.mod.n:
+            raise ValueError("moduli must be the same")
         if not nmod_modulus_is_prime(self.val.mod.n):
             raise DomainError("xgcd algorithm assumes that the modulus is prime")
         res1 = nmod_poly.__new__(nmod_poly)

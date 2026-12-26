@@ -2840,6 +2840,18 @@ def test_nmod_poly_composite_modulus():
     assert P([1, 2], 49).integral() == P([0, 1, 1], 49)
     assert P([1, 2], 49).integral().derivative() == P([1, 2], 49)
 
+    # The moduli of all arguments must match
+    y = P([1, 0, 1], 7)
+    for f in [
+        lambda: a.compose_mod(y, m),
+        lambda: a.compose_mod(m, y),
+        lambda: pow(a, 5, y),
+        lambda: a.pow_mod(5, y),
+        lambda: a.pow_mod(2**40, m, y),
+        lambda: y.xgcd(a),
+    ]:
+        assert raises(f, ValueError)
+
     # Invalid arguments with a prime modulus
     x = P([0, 1], 7)
     assert raises(lambda: pow(x, 5, P([], 7)), ZeroDivisionError)
