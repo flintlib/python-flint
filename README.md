@@ -173,6 +173,7 @@ Contributors (0.10.0):
 - Uri K.H. (UKH)
 - Evgeny Zaprudnov (EZ)
 - Kainã (K)
+- Theo Golob (TG)
 
 Changes (0.10.0):
 
@@ -188,7 +189,7 @@ Changes (0.10.0):
 - [gh-471](https://github.com/flintlib/python-flint/pull/471),
   `nmod_poly.factor()`, `factor_squarefree()` and `roots()` now raise an
   exception for a composite modulus instead of possibly aborting the
-  process.
+  process. (TG)
 
 - [gh-435](https://github.com/flintlib/python-flint/issues/435),
   Fix a memory leak in `str()` (and so in `repr()`, which uses it unless
