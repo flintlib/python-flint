@@ -54,9 +54,28 @@ cdef nmod_poly_set_list(nmod_poly_t poly, list val):
 # check for that before calling into FLINT.
 cdef bint nmod_poly_lead_is_unit(nmod_poly_t poly):
     cdef slong d = nmod_poly_degree(poly)
+    cdef ulong lead
     if d < 0:
         return False
-    return n_gcd(nmod_poly_get_coeff_ui(poly, d), nmod_poly_modulus(poly)) == 1
+    lead = nmod_poly_get_coeff_ui(poly, d)
+    # Skip the gcd for the common case of a monic divisor
+    return lead == 1 or n_gcd(lead, nmod_poly_modulus(poly)) == 1
+
+
+# Testing primality can cost more than the operation that needs it, so we
+# remember moduli that are known to be prime. Each slot is a single word that
+# only ever holds a prime (or zero).
+cdef ulong[64] _known_primes
+
+
+cdef bint nmod_modulus_is_prime(ulong n):
+    cdef ulong slot = (n >> 1) & 63
+    if _known_primes[slot] == n:
+        return True
+    if not n_is_prime(n):
+        return False
+    _known_primes[slot] = n
+    return True
 
 
 @cython.final
@@ -473,12 +492,14 @@ cdef class nmod_poly(flint_poly):
             x^3 + x^2 + x
 
         """
-        cdef ulong k
-        for k in range(2, nmod_poly_length(self.val) + 1):
-            if n_gcd(k, self.val.mod.n) != 1:
-                raise ZeroDivisionError(
-                    f"cannot integrate: {k} is not invertible modulo {self.val.mod.n}"
-                )
+        cdef ulong k, length = nmod_poly_length(self.val)
+        # With a prime modulus p all of 2..length are units if length < p
+        if length >= self.val.mod.n or not nmod_modulus_is_prime(self.val.mod.n):
+            for k in range(2, length + 1):
+                if n_gcd(k, self.val.mod.n) != 1:
+                    raise ZeroDivisionError(
+                        f"cannot integrate: {k} is not invertible modulo {self.val.mod.n}"
+                    )
 
         cdef nmod_poly res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
@@ -853,7 +874,7 @@ cdef class nmod_poly(flint_poly):
             raise TypeError("cannot convert input to nmod_poly")
         if self.val.mod.n != (<nmod_poly>other).val.mod.n:
             raise ValueError("moduli must be the same")
-        if not n_is_prime(self.val.mod.n):
+        if not nmod_modulus_is_prime(self.val.mod.n):
             raise DomainError("gcd algorithm assumes that the modulus is prime")
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
@@ -873,7 +894,7 @@ cdef class nmod_poly(flint_poly):
             44859
 
         """
-        if not n_is_prime(self.val.mod.n):
+        if not nmod_modulus_is_prime(self.val.mod.n):
             raise NotImplementedError("discriminant algorithm assumes that the modulus is prime")
         cdef nmod res = nmod(0, self.modulus())
         res.val = nmod_poly_discriminant(self.val)
@@ -909,7 +930,7 @@ cdef class nmod_poly(flint_poly):
         other = any_as_nmod_poly(other, (<nmod_poly>self).val.mod)
         if other is NotImplemented:
             raise TypeError("cannot convert input to fmpq_poly")
-        if not n_is_prime(self.val.mod.n):
+        if not nmod_modulus_is_prime(self.val.mod.n):
             raise DomainError("xgcd algorithm assumes that the modulus is prime")
         res1 = nmod_poly.__new__(nmod_poly)
         res2 = nmod_poly.__new__(nmod_poly)
@@ -1014,7 +1035,7 @@ cdef class nmod_poly(flint_poly):
             x + 1
 
         """
-        if not n_is_prime(self.val.mod.n):
+        if not nmod_modulus_is_prime(self.val.mod.n):
             raise DomainError("sqrt algorithm assumes that the modulus is prime")
         cdef nmod_poly res
         res = nmod_poly.__new__(nmod_poly)

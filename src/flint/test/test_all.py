@@ -2792,8 +2792,7 @@ def test_division_matrix():
 
 
 def test_nmod_poly_composite_modulus():
-    # FLINT aborts the process if it has to invert a non-unit so we check that
-    # these raise and that the well defined cases still work.
+    # Operations that need to invert a non-unit modulo N raise an exception
     P = flint.nmod_poly
 
     a = P([1, 1, 1, 1], 15)
@@ -2841,7 +2840,7 @@ def test_nmod_poly_composite_modulus():
     assert P([1, 2], 49).integral() == P([0, 1, 1], 49)
     assert P([1, 2], 49).integral().derivative() == P([1, 2], 49)
 
-    # These would also abort with a prime modulus
+    # Invalid arguments with a prime modulus
     x = P([0, 1], 7)
     assert raises(lambda: pow(x, 5, P([], 7)), ZeroDivisionError)
     assert raises(lambda: pow(x, 2**40, P([], 7)), ZeroDivisionError)
