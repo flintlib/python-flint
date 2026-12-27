@@ -434,3 +434,213 @@ cdef class arb_poly(flint_poly):
             return u
         else:
             return None
+
+    def log_series(self, slong n):
+        """
+        Return the power series of log(self) truncated to length n.
+
+        >>> from flint import arb_poly
+        >>> x = arb_poly([0, 1])
+        >>> (1 + x).log_series(6)
+        ([0.200000000000000 +/- 4.45e-17])*x^5 + (-0.250000000000000)*x^4 + ([0.333333333333333 +/- 3.71e-16])*x^3 + (-0.500000000000000)*x^2 + 1.00000000000000*x
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_log_series(u.val, self.val, n, getprec())
+        return u
+
+    def lgamma_series(self, slong n):
+        """
+        Return the power series of lgamma(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> p = (1 + x).lgamma_series(3)
+        >>> ctx.dps = 10
+        >>> print(p[1].str(8, radius=False), p[2].str(8, radius=False))
+        -0.57721566 0.82246703
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_lgamma_series(u.val, self.val, n, getprec())
+        return u
+
+    def exp_series(self, slong n):
+        """
+        Return the power series of exp(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> p = x.exp_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[2].str(8, radius=False), p[3].str(8, radius=False))
+        0.50000000 0.16666667
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_exp_series(u.val, self.val, n, getprec())
+        return u
+
+    def gamma_series(self, slong n):
+        """
+        Return the power series of gamma(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([1, 1])
+        >>> p = x.gamma_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        1.0000000 -0.57721566
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_gamma_series(u.val, self.val, n, getprec())
+        return u
+
+    def rgamma_series(self, slong n):
+        """
+        Return the power series of 1/gamma(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([1, 1])
+        >>> p = x.rgamma_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        1.0000000 0.57721566
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_rgamma_series(u.val, self.val, n, getprec())
+        return u
+
+    def digamma_series(self, slong n):
+        """
+        Return the power series of digamma(self) truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([1, 1])
+        >>> p = x.digamma_series(4)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        -0.57721566 1.6449341
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_digamma_series(u.val, self.val, n, getprec())
+        return u
+
+    def sin_cos_series(self, slong n):
+        """
+        Return the power series of sin(self) and cos(self), as a tuple
+        ``(sin, cos)``, each truncated to length n.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> s, c = x.sin_cos_series(4)
+        >>> ctx.dps = 10
+        >>> print(s[3].str(8, radius=False), c[2].str(8, radius=False))
+        -0.16666667 -0.50000000
+        >>> ctx.default()
+        """
+        cdef arb_poly u, v
+        if n < 1:
+            raise ValueError("n must be positive")
+        u = arb_poly.__new__(arb_poly)
+        v = arb_poly.__new__(arb_poly)
+        arb_poly_sin_cos_series(u.val, v.val, self.val, n, getprec())
+        return u, v
+
+    def zeta_series(self, slong n, a=1, bint deflate=False):
+        """
+        Return the power series of the Riemann or Hurwitz zeta function
+        zeta(self, a) truncated to length n.
+
+        If ``deflate`` is true, zeta(self, a) - 1/(self - 1) is
+        computed instead, which is regular at self = 1.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([2, 1])
+        >>> p = x.zeta_series(3)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        1.6449341 -0.93754825
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        if n < 1:
+            raise ValueError("n must be positive")
+        a = arb(a)
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_zeta_series(u.val, self.val, (<arb>a).val, deflate, n, getprec())
+        return u
+
+    def lambertw_series(self, slong n, branch=0):
+        """
+        Return the power series of the Lambert W function W_k(self)
+        truncated to length n. The branch k must be 0 or -1.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([0, 1])
+        >>> p = x.lambertw_series(5)
+        >>> ctx.dps = 10
+        >>> print(p[3].str(8, radius=False), p[4].str(8, radius=False))
+        1.5000000 -2.6666667
+        >>> ctx.default()
+        """
+        cdef arb_poly u
+        cdef int flags
+        if n < 1:
+            raise ValueError("n must be positive")
+        if not isinstance(branch, int):
+            raise TypeError("branch must be an integer")
+        if branch == 0:
+            flags = 0
+        elif branch == -1:
+            flags = 1
+        else:
+            raise ValueError("invalid branch")
+        u = arb_poly.__new__(arb_poly)
+        arb_poly_lambertw_series(u.val, self.val, flags, n, getprec())
+        return u
+
+    def polylog_series(self, z, slong n):
+        """
+        Return the power series of the polylogarithm Li_s(z) truncated to
+        length n, where ``self`` is the series for the order s and ``z``
+        is a real number.
+
+        The result is computed with :meth:`.acb_poly.polylog_series`. If
+        the result is not real, which happens for z > 1 (on the branch
+        cut), the coefficients are nan.
+
+        >>> from flint import arb_poly, ctx
+        >>> x = arb_poly([2, 1])
+        >>> p = x.polylog_series(0.5, 3)
+        >>> ctx.dps = 10
+        >>> print(p[0].str(8, radius=False), p[1].str(8, radius=False))
+        0.58224053 -0.067314760
+        >>> ctx.default()
+        """
+        if n < 1:
+            raise ValueError("n must be positive")
+        z = arb(z)
+        if not z <= 1:
+            return arb_poly([arb.nan()] * n)
+        return acb_poly(self).polylog_series(z, n).real
