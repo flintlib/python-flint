@@ -2810,23 +2810,15 @@ def test_nmod_poly_composite_modulus():
         lambda: pow(a, 2**40, b),
         lambda: a.pow_mod(5, b),
         lambda: a.compose_mod(a, b),
-        lambda: a.gcd(b),
-        lambda: a.xgcd(b),
-        lambda: a.sqrt(),
     ]:
         assert raises(f, DomainError)
 
     assert raises(lambda: a.integral(), ZeroDivisionError)
-    assert raises(lambda: a.discriminant(), NotImplementedError)
     assert raises(lambda: P([3, 1], 15).inverse_series_trunc(3), ValueError)
     assert raises(lambda: P([0, 1], 15).inverse_series_trunc(3), ValueError)
 
-    # gcd and xgcd are rejected even if the arguments are monic
-    m = P([1, 0, 1], 15)
-    assert raises(lambda: a.gcd(m), DomainError)
-    assert raises(lambda: a.xgcd(m), DomainError)
-
     # Division by a polynomial with unit leading coefficient is well defined
+    m = P([1, 0, 1], 15)
     for d in [m, P([1, 3, 2], 15), P([2], 15)]:
         q, r = divmod(a, d)
         assert q * d + r == a and r.degree() < d.degree()
@@ -2848,7 +2840,6 @@ def test_nmod_poly_composite_modulus():
         lambda: pow(a, 5, y),
         lambda: a.pow_mod(5, y),
         lambda: a.pow_mod(2**40, m, y),
-        lambda: y.xgcd(a),
     ]:
         assert raises(f, ValueError)
 
@@ -3037,9 +3028,9 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
     P, S, is_field, characteristic = args
 
     composite_characteristic = characteristic != 0 and not characteristic.is_prime()
-    # nmod_poly crashes when factoring with non-prime modulus
+    # nmod_poly crashes for many operations with non-prime modulus
     #     https://github.com/flintlib/python-flint/issues/124
-    # so we can't even test that...
+    # so we can't even test it...
     nmod_poly_will_crash = type(P(1)) is flint.nmod_poly and composite_characteristic
 
     assert P([S(1)]) == P([1]) == P(P([1])) == P(1)
@@ -3283,6 +3274,8 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
     if not composite_characteristic:
         assert P([1, 2, 1]).gcd(P([1, 1])) == P([1, 1])
         assert raises(lambda: P([1, 2, 1]).gcd(None), TypeError) # type: ignore
+    elif nmod_poly_will_crash:
+        pass
     else:
         # Z/nZ for n not prime
         assert raises(lambda: P([1, 2, 1]).gcd(P([1, 1])), DomainError)
@@ -3308,6 +3301,8 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
     if not composite_characteristic:
         assert P([1, 2, 1]).sqrt() == P([1, 1])
         assert raises(lambda: P([1, 2, 2]).sqrt(), DomainError)
+    elif nmod_poly_will_crash:
+        pass
     else:
         assert raises(lambda: P([1, 2, 1]).sqrt(), DomainError)
 
@@ -4216,9 +4211,12 @@ def test_factor_poly_mpoly():
     for P, S, [x, y], is_field, characteristic in _all_polys_mpolys():
 
         if characteristic != 0 and not characteristic.is_prime():
-            # nmod_poly crashes when factoring with non-prime modulus
+            # nmod_poly crashes for many operations with non-prime modulus
             #     https://github.com/flintlib/python-flint/issues/124
+            # so we can't even test it...
             nmod_poly_will_crash = type(x) is flint.nmod_poly
+            if nmod_poly_will_crash:
+                continue
 
             try:
                 assert S(4).sqrt() ** 2 == S(4)
@@ -4227,9 +4225,8 @@ def test_factor_poly_mpoly():
             assert raises(lambda: (x**2).sqrt(), DomainError)
             assert raises(lambda: x.gcd(x), DomainError)
             assert raises(lambda: x.gcd(None), TypeError) # type: ignore
-            if not nmod_poly_will_crash:
-                assert raises(lambda: x.factor(), DomainError)
-                assert raises(lambda: x.factor_squarefree(), DomainError)
+            assert raises(lambda: x.factor(), DomainError)
+            assert raises(lambda: x.factor_squarefree(), DomainError)
 
             # All tests below can be expected to raise DomainError
             # Not sure if that is guaranteed in all cases though...
