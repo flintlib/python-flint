@@ -173,6 +173,7 @@ Contributors (0.10.0):
 - Uri K.H. (UKH)
 - Evgeny Zaprudnov (EZ)
 - Kainã (K)
+- Theo Golob (TG)
 
 Changes (0.10.0):
 
@@ -182,6 +183,10 @@ Changes (0.10.0):
   called, directly or by an operation that needs a prime modulus, and
   the result is cached, so creating a context with a large modulus is
   much faster. (K)
+- [gh-474](https://github.com/flintlib/python-flint/pull/474),
+  `nmod_poly` `gcd`, `xgcd`, `sqrt` and `discriminant` now raise an
+  exception for a composite modulus instead of possibly aborting the
+  process. (TG)
 - [gh-463](https://github.com/flintlib/python-flint/pull/463),
   Fix a memory leak in `gr_ctx.to_str()` by freeing the string returned
   by `gr_get_str()` with `flint_free()`. (EZ)
