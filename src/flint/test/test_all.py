@@ -2757,6 +2757,24 @@ def test_division_poly():
             assert divmod(1, PR([2])) == (PR([R(1)/R(2)]), PR([0]))
 
 
+def test_nmod_poly_prime_modulus_required():
+    # Algorithms that are only valid over a field reject composite moduli
+    P = flint.nmod_poly
+
+    a = P([1, 1, 1, 1], 15)
+    for b in [P([1, 0, 3], 15), P([1, 0, 1], 15)]:
+        assert raises(lambda: a.gcd(b), DomainError)
+        assert raises(lambda: a.xgcd(b), DomainError)
+    assert raises(lambda: a.sqrt(), DomainError)
+    assert raises(lambda: P([1, 2, 1], 16).sqrt(), DomainError)
+    assert raises(lambda: a.discriminant(), NotImplementedError)
+
+    # The moduli of both arguments must match
+    y = P([1, 0, 1], 7)
+    assert raises(lambda: y.gcd(a), ValueError)
+    assert raises(lambda: y.xgcd(a), ValueError)
+
+
 def test_division_matrix():
     Z = flint.fmpz
     Q = flint.fmpq
@@ -3221,8 +3239,6 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
     if not composite_characteristic:
         assert P([1, 2, 1]).gcd(P([1, 1])) == P([1, 1])
         assert raises(lambda: P([1, 2, 1]).gcd(None), TypeError) # type: ignore
-    elif nmod_poly_will_crash:
-        pass
     else:
         # Z/nZ for n not prime
         assert raises(lambda: P([1, 2, 1]).gcd(P([1, 1])), DomainError)
@@ -3248,8 +3264,6 @@ def test_polys(args: _PolyTestCase[typ.epoly_p[Tc], Tc]) -> None:
     if not composite_characteristic:
         assert P([1, 2, 1]).sqrt() == P([1, 1])
         assert raises(lambda: P([1, 2, 2]).sqrt(), DomainError)
-    elif nmod_poly_will_crash:
-        pass
     else:
         assert raises(lambda: P([1, 2, 1]).sqrt(), DomainError)
 
@@ -4158,12 +4172,9 @@ def test_factor_poly_mpoly():
     for P, S, [x, y], is_field, characteristic in _all_polys_mpolys():
 
         if characteristic != 0 and not characteristic.is_prime():
-            # nmod_poly crashes for many operations with non-prime modulus
+            # nmod_poly crashes when factoring with non-prime modulus
             #     https://github.com/flintlib/python-flint/issues/124
-            # so we can't even test it...
             nmod_poly_will_crash = type(x) is flint.nmod_poly
-            if nmod_poly_will_crash:
-                continue
 
             try:
                 assert S(4).sqrt() ** 2 == S(4)
@@ -4172,8 +4183,9 @@ def test_factor_poly_mpoly():
             assert raises(lambda: (x**2).sqrt(), DomainError)
             assert raises(lambda: x.gcd(x), DomainError)
             assert raises(lambda: x.gcd(None), TypeError) # type: ignore
-            assert raises(lambda: x.factor(), DomainError)
-            assert raises(lambda: x.factor_squarefree(), DomainError)
+            if not nmod_poly_will_crash:
+                assert raises(lambda: x.factor(), DomainError)
+                assert raises(lambda: x.factor_squarefree(), DomainError)
 
             # All tests below can be expected to raise DomainError
             # Not sure if that is guaranteed in all cases though...

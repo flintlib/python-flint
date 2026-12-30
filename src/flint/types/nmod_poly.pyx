@@ -12,6 +12,7 @@ from flint.flintlib.functions.nmod cimport nmod_init
 from flint.flintlib.functions.nmod_poly cimport *
 from flint.flintlib.functions.nmod_poly_factor cimport *
 from flint.flintlib.functions.fmpz_poly cimport fmpz_poly_get_nmod_poly
+from flint.flintlib.functions.ulong_extras cimport n_is_prime
 
 from flint.utils.flint_exceptions import DomainError
 
@@ -34,6 +35,21 @@ cdef any_as_nmod_poly(obj, nmod_t mod):
         fmpz_poly_get_nmod_poly(r.val, (<fmpz_poly>x).val)
         return r
     return NotImplemented
+
+# Testing primality can cost more than the operation that needs it so remember
+# the last prime modulus that was used.
+cdef ulong _last_prime = 0
+
+
+cdef bint nmod_modulus_is_prime(ulong n):
+    global _last_prime
+    if n == _last_prime:
+        return True
+    if not n_is_prime(n):
+        return False
+    _last_prime = n
+    return True
+
 
 cdef nmod_poly_set_list(nmod_poly_t poly, list val):
     cdef long i, n
@@ -796,6 +812,7 @@ cdef class nmod_poly(flint_poly):
     def gcd(self, other):
         """
         Returns the monic greatest common divisor of self and other.
+        Requires that the modulus is prime.
 
             >>> A = nmod_poly([1,2,3,4], 7); B = nmod_poly([4,1,5], 7)
             >>> (A * B).gcd(B) * 5
@@ -808,6 +825,8 @@ cdef class nmod_poly(flint_poly):
             raise TypeError("cannot convert input to nmod_poly")
         if self.val.mod.n != (<nmod_poly>other).val.mod.n:
             raise ValueError("moduli must be the same")
+        if not nmod_modulus_is_prime(self.val.mod.n):
+            raise DomainError("gcd algorithm assumes that the modulus is prime")
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
         nmod_poly_gcd(res.val, self.val, (<nmod_poly>other).val)
@@ -815,7 +834,8 @@ cdef class nmod_poly(flint_poly):
 
     def discriminant(self):
         """
-        Return the discriminant of ``self``.
+        Return the discriminant of ``self``. Requires that the modulus is
+        prime.
 
             >>> f = nmod_poly([1, 2, 3, 4, 5, 6], 65537)
             >>> f.discriminant()
@@ -825,6 +845,8 @@ cdef class nmod_poly(flint_poly):
             44859
 
         """
+        if not nmod_modulus_is_prime(self.val.mod.n):
+            raise NotImplementedError("discriminant algorithm assumes that the modulus is prime")
         cdef nmod res = nmod(0, self.modulus())
         res.val = nmod_poly_discriminant(self.val)
         return res
@@ -859,6 +881,10 @@ cdef class nmod_poly(flint_poly):
         other = any_as_nmod_poly(other, (<nmod_poly>self).val.mod)
         if other is NotImplemented:
             raise TypeError("cannot convert input to fmpq_poly")
+        if self.val.mod.n != (<nmod_poly>other).val.mod.n:
+            raise ValueError("moduli must be the same")
+        if not nmod_modulus_is_prime(self.val.mod.n):
+            raise DomainError("xgcd algorithm assumes that the modulus is prime")
         res1 = nmod_poly.__new__(nmod_poly)
         res2 = nmod_poly.__new__(nmod_poly)
         res3 = nmod_poly.__new__(nmod_poly)
@@ -954,7 +980,16 @@ cdef class nmod_poly(flint_poly):
         return c, res
 
     def sqrt(nmod_poly self):
-        """Return exact square root or ``None``. """
+        """
+        Return the exact square root of this polynomial or raise
+        ``DomainError``. Requires that the modulus is prime.
+
+            >>> nmod_poly([1, 2, 1], 11).sqrt()
+            x + 1
+
+        """
+        if not nmod_modulus_is_prime(self.val.mod.n):
+            raise DomainError("sqrt algorithm assumes that the modulus is prime")
         cdef nmod_poly res
         res = nmod_poly.__new__(nmod_poly)
         nmod_poly_init_preinv(res.val, self.val.mod.n, self.val.mod.ninv)
