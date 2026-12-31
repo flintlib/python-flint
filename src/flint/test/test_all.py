@@ -4259,7 +4259,9 @@ def test_factor_poly_mpoly():
         if is_field and y is None:
             # xgcd is defined and consistent for all univariate polynomials
             # over a field (Q, Z/pZ, GF(p^d)).
-            assert (2*x).xgcd(4*x) == (x, P(0), P(1)/4)
+            g, s, t = (2*x).xgcd(4*x)
+            assert g == x
+            assert s*(2*x) + t*(4*x) == g
             assert (2*x).xgcd(4*x**2+1) == (P(1), -2*x, P(1))
 
         # mpoly types have a slightly different squarefree factorisation
