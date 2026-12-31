@@ -173,9 +173,14 @@ Contributors (0.10.0):
 - Uri K.H. (UKH)
 - Evgeny Zaprudnov (EZ)
 - Kainã (K)
+- Theo Golob (TG)
 
 Changes (0.10.0):
 
+- [gh-472](https://github.com/flintlib/python-flint/pull/472),
+  `nmod_poly` division, `pow` with a modulus, `compose_mod`, `integral` and
+  `inverse_series_trunc` now raise an exception instead of possibly aborting
+  the process when a value that must be inverted is not a unit. (TG)
 - [gh-457](https://github.com/flintlib/python-flint/pull/457),
   `fmpz_mod_ctx` no longer tests the modulus for primality when the
   context is created. The test now runs the first time `is_prime()` is
