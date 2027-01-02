@@ -5367,6 +5367,8 @@ def test_fq_default_poly():
         # roots
         assert raises(lambda: f.real_roots(), DomainError)
         assert raises(lambda: f.complex_roots(), DomainError)
+        assert raises(lambda: R_test(0).roots(), ValueError)
+        assert raises(lambda: R_test(0).roots(multiplicities=False), ValueError)
 
         # compose errors
         assert raises(lambda: f.compose("A"), TypeError)
