@@ -282,6 +282,40 @@ def test_fmpz():
     assert big.str() == bigstr
     assert big.str(condense=10) == '1111111111{...80 digits...}1111111111'
 
+def test_fmpz_base():
+    # agrees with int() in every base, using every digit of that base
+    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    for b in range(2, 37):
+        s = digits[1:b] + digits[:b]
+        for t in [s, s.upper(), "-" + s]:
+            assert flint.fmpz(t, b) == int(t, b)
+
+    # base 0 detects the base from the prefix; an explicit base accepts its
+    # own prefix ("0b1" in base 16 is the hex number 0xb1, not a prefix)
+    for s, b in [("0x1f", 0), ("-0X1F", 0), ("0b101", 0), ("0o17", 0), ("123", 0),
+                 ("00", 0), ("0x1f", 16), ("0b101", 2), ("0o17", 8), ("0b1", 16)]:
+        assert flint.fmpz(s, b) == int(s, b)
+
+    # without a base, the string is decimal and prefixes are not allowed
+    assert flint.fmpz("010") == 10
+    assert raises(lambda: flint.fmpz("0x1f"), ValueError)
+
+    # invalid strings, rejected by int() too
+    for s, b in [("2", 2), ("g", 16), ("017", 0), ("0x", 0), ("0x1f", 8),
+                 ("", 10), ("-", 10), ("+-1", 0), ("-017", 0)]:
+        assert raises(lambda: flint.fmpz(s, b), ValueError)
+
+    # deliberate differences from int(), see the fmpz docstring
+    assert raises(lambda: flint.fmpz("1_000", 0), ValueError)
+    assert raises(lambda: flint.fmpz("\u0661\u0662", 10), ValueError)
+
+    # invalid base or argument types
+    for b in [-1, 1, 37]:
+        assert raises(lambda: flint.fmpz("1", b), ValueError)
+    assert raises(lambda: flint.fmpz("10", 2.5), TypeError) # type: ignore
+    assert raises(lambda: flint.fmpz(5, 10), TypeError)
+    assert flint.fmpz("10", flint.fmpz(2)) == 2  # type: ignore
+
 def test_fmpz_factor():
     assert flint.fmpz(6).gcd(flint.fmpz(9)) == 3
     assert flint.fmpz(6).gcd(9) == 3
