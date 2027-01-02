@@ -177,6 +177,9 @@ Contributors (0.10.0):
 
 Changes (0.10.0):
 
+- [gh-476](https://github.com/flintlib/python-flint/pull/476),
+  `fq_default_poly.roots()` now raises `ValueError` for the zero polynomial
+  instead of aborting the process. (TG)
 - [gh-472](https://github.com/flintlib/python-flint/pull/472),
   `nmod_poly` division, `pow` with a modulus, `compose_mod`, `integral` and
   `inverse_series_trunc` now raise an exception instead of possibly aborting
