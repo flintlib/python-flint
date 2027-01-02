@@ -86,7 +86,7 @@ Compatible versions:
    * - 0.10.0
      - Not released
      - 3.10-3.15
-     - 3.4-3.6
+     - 3.4-3.7
      - 3.1-3.3
    * - 0.9.0
      - 3rd Jul 2026

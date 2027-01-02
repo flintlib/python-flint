@@ -22,7 +22,6 @@ bin/cibw_before_all_windows.sh \
     --host aarch64-w64-mingw32 \
     --patch-C23 \
     --patch-ldd \
-    --patch-immintrin \
     #
 
 # Stage the MinGW threading runtime with the locally built DLLs so that
