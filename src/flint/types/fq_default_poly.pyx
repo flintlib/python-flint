@@ -1620,6 +1620,9 @@ cdef class fq_default_poly(flint_poly):
         r"""
         Return the roots of the polynomial in the finite field
 
+        Raises :class:`ValueError` for the zero polynomial, since every element
+        of the field is a root.
+
             >>> R = fq_default_poly_ctx(163)
             >>> x = R.gen()
             >>> f = (x - 1) * (x - 2)**3 * (x - 3)**5
@@ -1627,9 +1630,16 @@ cdef class fq_default_poly(flint_poly):
             [(1, 1), (2, 3), (3, 5)]
             >>> f.roots(multiplicities=False) # doctest: +SKIP
             [1, 2, 3]
+            >>> R(0).roots()
+            Traceback (most recent call last):
+              ...
+            ValueError: cannot find the roots of the zero polynomial
         """
         cdef fq_default_poly_factor_t fac
         cdef int i, with_multiplicity
+
+        if self.is_zero():
+            raise ValueError("cannot find the roots of the zero polynomial")
 
         with_multiplicity = 0
         if multiplicities:
