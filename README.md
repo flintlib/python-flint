@@ -142,7 +142,7 @@ Compatible versions:
 
 | python-flint | Release date  | CPython     | FLINT      | Cython           |
 |--------------|---------------|-------------|------------|------------------|
-| `0.10.0`     | Not released  | `3.10-3.15` | `3.4-3.6`  | `3.1-3.3`        |
+| `0.10.0`     | Not released  | `3.10-3.15` | `3.4-3.7`  | `3.1-3.3`        |
 | `0.9.0`      |  3rd Jul 2026 | `3.10-3.14` | `3.0-3.6`  | `3.1-3.2`        |
 | `0.8.0`      | 29th Aug 2025 | `3.11-3.14` | `3.0-3.3`  | `3.1` only       |
 | `0.7.0`      | 16th Mar 2025 | `3.11-3.13` | `3.0-3.2`  | `3.0.11-3.1.0a1` |
@@ -177,6 +177,7 @@ Contributors (0.10.0):
 
 Changes (0.10.0):
 
+- Support building against FLINT 3.7.0-rc1.
 - [gh-472](https://github.com/flintlib/python-flint/pull/472),
   `nmod_poly` division, `pow` with a modulus, `compose_mod`, `integral` and
   `inverse_series_trunc` now raise an exception instead of possibly aborting

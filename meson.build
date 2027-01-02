@@ -16,7 +16,7 @@ project(
 # then we can consider not using a speculative upper version cap here.
 #
 flint_lower = '>=3.4'
-flint_upper = '<3.7'
+flint_upper = '<3.8'
 cython_lower = '>=3.0.11'
 cython_upper = '<3.4'
 

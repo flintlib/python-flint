@@ -14,4 +14,4 @@ PREFIX=$(pwd)/.local
 # Versions of the dependencies used by python-flint:
 GMPVER=6.3.0
 MPFRVER=4.2.2
-FLINTVER=3.6.0
+FLINTVER=3.7.0-rc1
