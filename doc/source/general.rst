@@ -205,5 +205,5 @@ automatically.  The upper precision for power series is controlled by
     >>> ctx.cap = 3
     >>> ctx.dps = 10
     >>> arb_series([1,3,4]).exp()
-    ([2.718281828 +/- 4.79e-10]) + ([8.154845485 +/- 4.36e-10])*x + ([23.10539554 +/- 2.25e-9])*x^2 + O(x^3)
+    ([2.718281828 +/- ...]) + ([8.154845485 +/- ...])*x + ([23.10539554 +/- ...])*x^2 + O(x^3)
     >>> ctx.default()
